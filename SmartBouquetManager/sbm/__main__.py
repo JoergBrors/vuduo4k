@@ -4,6 +4,8 @@ import getpass
 import importlib
 import json
 import os
+import socket
+import subprocess
 import sys
 import threading
 from pathlib import Path
@@ -20,7 +22,7 @@ MODULES = ("sbm.web", "sbm.service", "sbm.astra_source", "sbm.templates",
            "sbm.snapshots", "sbm.scan", "sbm.planner",
            "sbm.receiver_bouquets", "sbm.knowledge", "sbm.assistant", "sbm.updates", "getpass",
            "encodings.idna", "json", "zipfile", "zlib", "xml.etree.ElementTree", "html.parser", "http.server", "ssl",
-           "hashlib", "fcntl", "difflib", "urllib.request", "getpass", "secrets")
+           "hashlib", "fcntl", "ipaddress", "socket", "subprocess", "difflib", "urllib.request", "getpass", "secrets")
 
 
 def check_modules() -> list:
@@ -38,6 +40,30 @@ def default_data() -> Path:
     if system.is_dir() or os.access("/etc", os.W_OK):
         return system
     return Path.home() / ".smartbouquetmanager"
+
+
+INIT_SCRIPT = Path("/etc/init.d/smartbouquetmanager")
+
+
+def lan_address() -> str:
+    """Own address in the network; connecting a datagram socket sends nothing."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 9))
+            return probe.getsockname()[0]
+    except OSError:
+        return ""
+
+
+def activate() -> str:
+    """Restart the installed service so that a new password takes effect."""
+    if not INIT_SCRIPT.is_file():
+        return "Passwort gespeichert. Dienst neu starten."
+    if subprocess.run([str(INIT_SCRIPT), "restart"], check=False).returncode:  # noqa: S603 - fixed path
+        return "Passwort gespeichert, aber der Neustart schlug fehl: /tmp/smartbouquetmanager.log prüfen."
+    names = [n for n in (lan_address(), socket.gethostname()) if n]
+    return ("Passwort gespeichert, Dienst neu gestartet. Im Heimnetz: " + " oder ".join(f"http://{n}:8090" for n in names)
+            + "\nHinweis: ohne TLS wird das Passwort im Heimnetz unverschlüsselt übertragen.")
 
 
 def schedule(app, stop: threading.Event, first: float = 60, every: float = 900) -> None:
@@ -61,7 +87,8 @@ def main(argv=None) -> int:
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--directory", type=Path, default=Path("/etc/enigma2"))
     parser.add_argument("--data", type=Path, default=default_data())
-    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--bind", help="Standard: 127.0.0.1")
+    parser.add_argument("--auto-lan", action="store_true", help="ohne --bind: im Heimnetz, sobald ein Passwort gesetzt ist")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--host-name", action="append", default=[], help="erlaubter Host-Header für LAN-Zugriff")
     parser.add_argument("--certfile")
@@ -79,7 +106,7 @@ def main(argv=None) -> int:
             if password != getpass.getpass("Wiederholen: "):
                 raise ValueError("Passwörter stimmen nicht überein")
             Store(args.data).save("auth", auth.hash_password(password))
-            print("Passwort gespeichert. Dienst neu starten.")
+            print(activate())
             return 0
         app = App(args.directory, args.data, Receiver(None) if args.no_openwebif else Receiver())
         if args.command == "import":
@@ -90,9 +117,11 @@ def main(argv=None) -> int:
         if args.command == "astra-update":
             print(json.dumps(app.refresh_astra(), ensure_ascii=False, indent=2))
             return 0
-        server = create_server(app, args.bind, args.port, args.host_name, args.certfile, args.keyfile,
-                               args.allow_plaintext_lan)
-        print(f"Smart Bouquet Manager {__version__} auf {args.bind}:{args.port}", flush=True)
+        lan = args.auto_lan and args.bind is None and bool(app.store.load("auth"))
+        bind = args.bind or ("0.0.0.0" if lan else "127.0.0.1")  # noqa: S104 - only with a password
+        server = create_server(app, bind, args.port, args.host_name, args.certfile, args.keyfile,
+                               args.allow_plaintext_lan or lan)
+        print(f"Smart Bouquet Manager {__version__} auf {bind}:{args.port}", flush=True)
         threading.Thread(target=schedule, args=(app, threading.Event()), daemon=True).start()
         try:
             server.serve_forever()

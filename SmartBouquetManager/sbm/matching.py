@@ -16,6 +16,23 @@ def _without_quality(name: str, quality: str) -> Optional[str]:
     return None
 
 
+# Third programmes and arte are written differently by receiver and source.
+FILLERS = ("hd", "uhd", "sd", "fernsehen", "fs", "tv", "studio", "deutsch")
+SHORT = {"nds": "niedersachsen", "hh": "hamburg", "mv": "mecklenburgvorpommern", "sh": "schleswigholstein",
+         "s-anhalt": "sachsenanhalt", "bw": "badenwürttemberg", "rp": "rheinlandpfalz"}
+
+
+REGIONAL = ("arte", "br", "hr", "mdr", "ndr", "rbb", "sr", "swr", "wdr", "radio")
+
+
+def _regional(name: str) -> str:
+    """Key for third programmes and arte, "" for every other name."""
+    words = name.casefold().split()
+    if not words or words[0].split("-")[0] not in REGIONAL:
+        return ""
+    return norm("".join(SHORT.get(w, w) for w in words if w not in FILLERS))
+
+
 class Matcher:
     def __init__(self, services: Dict[str, Service], aliases: Optional[Dict[str, List[str]]] = None,
                  mappings: Optional[Dict[str, str]] = None):
@@ -51,6 +68,9 @@ class Matcher:
         if not candidates:
             # Second tier: the receiver appends the quality ("3sat HD"), the source does not.
             candidates = sorted(s.ref for s in nearby if _without_quality(s.name, channel.get("quality", "")) in names)
+        if not candidates and _regional(channel["name"]):
+            # Third tier, same transponder only: filler words and regional abbreviations.
+            candidates = sorted(s.ref for s in nearby if _regional(s.name) == _regional(channel["name"]))
         status = "matched" if len(candidates) == 1 else "ambiguous" if candidates else "unmatched"
         return {
             "status": status,

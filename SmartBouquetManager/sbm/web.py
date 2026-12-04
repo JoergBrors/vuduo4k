@@ -1,5 +1,6 @@
 """HTTP API v1 and static UI."""
 import hmac
+import ipaddress
 import json
 import secrets
 import socket
@@ -146,6 +147,20 @@ POST_ROUTES = {
 }
 
 
+def is_address(name: str) -> bool:
+    try:
+        ipaddress.ip_address(name)
+    except ValueError:
+        return False
+    return True
+
+
+def own_names() -> set:
+    """Names under which a home network usually knows this device."""
+    short = socket.gethostname().split(".")[0].lower()
+    return {short, socket.gethostname().lower()} | {f"{short}.{zone}" for zone in ("local", "lan", "home", "fritz.box")}
+
+
 def make_handler(app, hosts, password_record, secure):
     sessions = auth.Sessions()
     open_csrf = secrets.token_urlsafe(32)  # used only without a password (loopback)
@@ -173,7 +188,8 @@ def make_handler(app, hosts, password_record, secure):
         def check_host(self):
             host = self.headers.get("Host", "")
             name = urlsplit("//" + host).hostname or ""
-            if name.lower() not in allowed_hosts:
+            # An address typed as such cannot be the target of DNS rebinding.
+            if name.lower() not in allowed_hosts and not is_address(name):
                 raise HttpError(421, "host", "Unbekannter Host-Header")
             return host
 
@@ -344,7 +360,6 @@ def create_server(app, bind="127.0.0.1", port=8090, hosts=(), certfile=None, key
             raise ValueError("Netzwerkzugriff erfordert ein Passwort (set-password)")
         if not context and not allow_plaintext:
             raise ValueError("Netzwerkzugriff erfordert TLS (--certfile) oder ausdrücklich --allow-plaintext-lan")
-        if not hosts:
-            raise ValueError("Netzwerkzugriff erfordert --host-name (Name oder IP im Browser)")
+        hosts = set(hosts) | own_names()
     handler = make_handler(app, set(LOOPBACK) | set(hosts), record or None, bool(context))
     return Server((bind, port), handler, context)

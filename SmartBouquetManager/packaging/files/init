@@ -22,7 +22,7 @@ running() {
 start() {
     running && return 0
     # shellcheck disable=SC2086
-    /usr/bin/smartbouquetmanager serve $SBM_OPTIONS </dev/null >/tmp/smartbouquetmanager.log 2>&1 &
+    /usr/bin/smartbouquetmanager serve --auto-lan $SBM_OPTIONS </dev/null >/tmp/smartbouquetmanager.log 2>&1 &
     echo $! >"$PIDFILE"
     sleep 1
     running || { echo "Start fehlgeschlagen, siehe /tmp/smartbouquetmanager.log" >&2; return 1; }

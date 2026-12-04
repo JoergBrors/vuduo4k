@@ -9,7 +9,7 @@ from typing import Optional
 ITERATIONS = 200_000
 IDLE_TIMEOUT = 30 * 60
 MAX_SESSIONS = 20
-MIN_PASSWORD = 10
+MIN_PASSWORD = 6
 
 
 def hash_password(password: str, iterations: int = ITERATIONS) -> dict:

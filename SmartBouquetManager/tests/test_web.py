@@ -1,6 +1,7 @@
 """HTTP, security, contract and end-to-end API tests against a real server."""
 import http.client
 import json
+import socket
 import tempfile
 import threading
 import unittest
@@ -8,7 +9,7 @@ from pathlib import Path
 
 from sbm import auth
 from sbm.service import App
-from sbm.web import create_server
+from sbm.web import create_server, is_address, own_names
 
 from . import fixtures
 
@@ -160,5 +161,10 @@ class BindTests(unittest.TestCase):
             app.store.save("auth", auth.hash_password("synthetic-password", iterations=1000))
             with self.assertRaisesRegex(ValueError, "TLS"):
                 create_server(app, bind="0.0.0.0", port=0)
-            with self.assertRaisesRegex(ValueError, "host-name"):
-                create_server(app, bind="0.0.0.0", port=0, allow_plaintext=True)
+            create_server(app, bind="0.0.0.0", port=0, allow_plaintext=True).server_close()
+            self.assertTrue(is_address("192.0.2.7") and is_address("2001:db8::1"))
+            self.assertFalse(is_address("evil.example"))
+            self.assertIn(socket.gethostname().lower(), own_names())
+            with self.assertRaisesRegex(ValueError, "mindestens 6"):
+                auth.hash_password("12345")
+            auth.hash_password("123456", iterations=1000)

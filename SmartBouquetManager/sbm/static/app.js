@@ -121,7 +121,10 @@ async function loadServices(reset) {
   }
   shown = shown.concat(data.items);
   offset = shown.length;
-  $("count").textContent = shown.length + " von " + data.total;
+  const narrowed = ["genre", "provider", "countries", "languages", "categories"]
+    .some((n) => [...$("filters").elements].some((f) => (f.dataset.filter || f.name) === n && f.value));
+  $("count").textContent = shown.length + " von " + data.total
+    + (narrowed ? " – Sender ohne ASTRA-Angabe sind bei diesen Filtern ausgeblendet" : "");
   $("more").hidden = shown.length >= data.total;
   fillTargets();
 }

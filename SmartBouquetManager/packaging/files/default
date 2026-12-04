@@ -1,4 +1,6 @@
 # Options passed to "smartbouquetmanager serve".
-# LAN example (set a password first: smartbouquetmanager set-password):
-# SBM_OPTIONS="--bind 0.0.0.0 --host-name vuduo4k.local --certfile /etc/smartbouquetmanager/cert.pem --keyfile /etc/smartbouquetmanager/key.pem"
+# Without --bind the service is reachable in the home network as soon as a password
+# is set (smartbouquetmanager set-password), by IP address or device name.
+# Local only: --bind 127.0.0.1
+# With TLS: --certfile /etc/smartbouquetmanager/cert.pem --keyfile /etc/smartbouquetmanager/key.pem
 SBM_OPTIONS="--port 8090"

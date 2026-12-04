@@ -41,11 +41,9 @@ OpenATV splits the standard library into many `python3-*` packages; the package 
 
 ## LAN access
 ```sh
-smartbouquetmanager set-password
-# edit /etc/default/smartbouquetmanager (port, --bind, --host-name, --certfile, --keyfile)
-/etc/init.d/smartbouquetmanager restart
+smartbouquetmanager set-password   # at least 6 characters; restarts the service and prints the addresses
 ```
-Restart after changing the password.
+Without `--bind` the service then listens in the home network and accepts the receiver's IP address and device name. Without TLS the password travels unencrypted: use this only in a network you trust, never forward the port to the internet. Options (`--bind 127.0.0.1`, `--certfile`, `--keyfile`, `--host-name`) go into `/etc/default/smartbouquetmanager`. The OpenAI key can still only be entered over TLS or through the SSH tunnel.
 
 ## Update and removal
 Install the new IPK over the old one. `opkg remove smartbouquetmanager` keeps `/etc/smartbouquetmanager` (state and backups) and already applied bouquets. A modified `/etc/default` file is preserved.

@@ -29,3 +29,5 @@ No telemetry. Network use: ASTRA list (only after opt-in, to astra.de), model li
 Never commit receiver backups, OSCam configuration, card identifiers, keys, addresses or source data. If a secret is committed: revoke, rotate, then clean history with owner approval.
 
 AI planner: with consent the wish, profile and channel names/attributes of up to 450 programmes are sent to OpenAI (`store: false`). Imported names are untrusted; the model output is only used as ids from the sent list plus bounded text shown escaped.
+
+Since ADR 0014 a set password opens the service to the home network (plain HTTP unless TLS is configured); minimum length 6.

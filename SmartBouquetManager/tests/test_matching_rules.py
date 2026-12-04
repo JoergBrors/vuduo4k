@@ -91,6 +91,17 @@ class RuleTests(Base):
             self.assertEqual(rules.is_public(name, ""), expected, name)
 
 
+class RegionalSpellingTests(unittest.TestCase):
+    def test_third_programme_spellings_match_on_the_same_transponder(self):
+        from sbm.matching import _regional
+        for receiver, source in (("WDR HD Köln", "WDR Fernsehen Köln"), ("WDR HD Aachen", "WDR Studio Aachen"),
+                                 ("NDR FS HH HD", "NDR Fernsehen Hamburg"), ("MDR S-Anhalt HD", "MDR Fernsehen Sachsen-Anhalt"),
+                                 ("BR Süd HD", "BR Fernsehen Süd"), ("SWR BW HD", "SWR Fernsehen Baden-Württemberg"),
+                                 ("arte HD", "ARTE Deutsch"), ("Radio Bremen HD", "Radio Bremen Fernsehen")):
+            self.assertEqual(_regional(receiver), _regional(source), receiver)
+        self.assertNotEqual(_regional("arte HD"), _regional("ARTE Français"))
+
+
 class TextSearchTests(unittest.TestCase):
     def test_no_hit_across_word_ends(self):
         self.assertFalse(contains("Kabel Eins Doku HD", "uhd"))
