@@ -1,5 +1,5 @@
 # Implementation status
-Version 0.2.0, branch work. No release; nothing installed on the receiver.
+Version 0.2.0, branch work. Prerelease v0.2.0 published on the owner's request, without hardware acceptance; nothing installed on the receiver by the development process.
 
 | Area | State | Evidence |
 |---|---|---|

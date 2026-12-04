@@ -1,5 +1,5 @@
 # Smart Bouquet Manager
-Local web application for Enigma2 bouquets, targeting the original VU+ Duo 4K (`duo4k`) with OpenATV 8.0.1. Version 0.2.0: **tested with synthetic data only, not yet qualified on the receiver, not released.**
+Local web application for Enigma2 bouquets, targeting the original VU+ Duo 4K (`duo4k`) with OpenATV 8.0.1. Version 0.2.0: **tested with synthetic data only, not yet qualified on the receiver. Prerelease v0.2.0: [installation](docs/INSTALL.md).**
 
 ## What it does
 - Reads lamedb v4/v5 (Astra 19.2° East, TV and radio).

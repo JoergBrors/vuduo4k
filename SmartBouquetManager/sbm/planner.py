@@ -66,13 +66,18 @@ def from_text(text: str, profile: dict) -> dict:
     limit = re.search(r"(?:maximal|höchstens|max\.?)\s+(\d{1,3})", low)
     if limit:
         found["max_channels"] = int(limit.group(1))
-    if "hd+" in low:
+    if "hd+" in low and not re.search(r"\b(kein|keine|ohne)\s+hd\+", low):
         found["hdplus"] = True
     if "öffentlich" in low and "privat" not in low and "rtl" not in low:
         found["scope"] = "public"
     if "frei empfangbar" in low:
         found["scope"] = "free"
     return found
+
+
+def quality_rank(quality: str, profile: dict) -> int:
+    order = QUALITY_ORDERS[profile["quality"]]
+    return order.index(quality) if quality in order else len(order)
 
 
 def programme(name: str):
@@ -218,11 +223,12 @@ def local_plan(pool: list, profile: dict) -> list:
     for family, reason in era_order(profile):
         add(_find(pool, family), reason)
     if profile["scope"] != "main":
-        for entry in sorted(pool, key=lambda e: (not e["public"], norm(e["name"]))):
+        for entry in sorted(pool, key=lambda e: (not e["public"], quality_rank(e["quality"], profile), norm(e["name"]))):
             add(entry, "Öffentlich-rechtliches Programm" if entry["public"] else "Weiteres Programm")
     result = [{"name": "Hauptprogramme", "items": main}]
     for theme in profile["themes"]:
-        items = [(e, k.THEMES[theme][0]) for e in pool if _in_theme(e, theme)]
+        found = sorted((e for e in pool if _in_theme(e, theme)), key=lambda e: quality_rank(e["quality"], profile))
+        items = [(e, k.THEMES[theme][0]) for e in found]
         result.append({"name": k.THEMES[theme][0], "items": items})
     return result
 
@@ -283,6 +289,7 @@ def group_rest(bouquets: list, rows: list, pool: list, profile: dict):
              "access": {True: "frei", False: "verschlüsselt", None: "unbekannt"}[row["fta"]], "reason": ""})
     result = []
     for (kind, title), items in sorted(groups.items()):
+        items.sort(key=lambda i: quality_rank(i["quality"], profile))  # stable: by name within a quality
         for start in range(0, len(items), MAX_ITEMS):
             part = items[start:start + MAX_ITEMS]
             name = title if not start else f"{title} {start // MAX_ITEMS + 1}"

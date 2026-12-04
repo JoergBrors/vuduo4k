@@ -74,6 +74,16 @@ class RequestExamples(unittest.TestCase):
         self.assertIn("KiKA HD", names(result, 2))
         self.assertEqual(len(names(result)), len(set(names(result))))
 
+    def test_better_picture_quality_first(self):
+        result = plan(hdplus=True, themes=["news"], scope="all")
+        self.assertIn("RTL HD", names(result))
+        self.assertNotIn("RTL", names(result))
+        self.assertEqual(names(result, 1)[-1], "WELT")  # the SD channel comes after HD news
+        variants = next(b for b in result["bouquets"] if b["name"] == "Weitere Varianten und Sender")
+        qualities = [i["quality"] for i in variants["items"]]
+        self.assertEqual(qualities, sorted(qualities, key=["UHD", "HD", "", "SD"].index))
+        self.assertFalse(planner.from_text("Ich habe kein HD+", planner.default_profile())["hdplus"])
+
     def test_every_service_ends_up_in_a_group(self):
         radio = dict(row(900, "Sim Radio", "", True, False), kind="radio")
         profile = planner.clean_profile({"scope": "main", "max_channels": 3, "exclude": ["WELT"]})

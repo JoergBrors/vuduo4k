@@ -1,5 +1,14 @@
 # Installation
-**No release exists yet.** Install only after approval, with a current receiver backup, and not during a recording.
+Install only with a current receiver backup and not during a recording. **Not yet tested on a receiver** (prerelease).
+
+## From the release, on the receiver
+```sh
+cd /tmp
+B=https://github.com/JoergBrors/vuduo4k/releases/download/v0.2.0
+wget $B/smartbouquetmanager.ipk $B/SHA256SUMS
+grep ' smartbouquetmanager.ipk$' SHA256SUMS | sha256sum -c -
+opkg update && opkg install /tmp/smartbouquetmanager.ipk
+```
 
 ## From a CI artifact
 ```sh
@@ -7,7 +16,7 @@ sha256sum -c SHA256SUMS                      # macOS: shasum -a 256 -c SHA256SUM
 scp smartbouquetmanager.ipk root@RECEIVER:/tmp/
 ssh root@RECEIVER 'opkg install /tmp/smartbouquetmanager.ipk'
 ```
-## After a release (planned)
+## With the install script
 ```sh
 sh tools/install.sh v0.2.0    # downloads that tag, verifies SHA256, then opkg install
 ```

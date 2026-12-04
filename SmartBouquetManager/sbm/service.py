@@ -390,6 +390,8 @@ class App:
                 raise ValueError("Einwilligung zur Übertragung an OpenAI fehlt")
         elif wish:
             profile = planner.from_text(wish, profile)
+        if use_ai and planner.from_text(wish, profile)["hdplus"]:
+            profile = dict(profile, hdplus=True)  # an entitlement named in the wish also counts with AI
         rows = self.rows()
         kept = []
         if profile["keep_bouquet"] and profile["keep_first"]:
