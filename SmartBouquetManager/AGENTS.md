@@ -1,7 +1,18 @@
-# Entwicklungsregeln
-- Vor Änderungen aktuellen Stand prüfen; SettingCheck erhalten.
-- Keine Secrets, Karteninformationen oder privaten Backups committen.
-- Service-Referenzen ausschließlich aus verifizierten lokalen Daten.
-- KI optional, nur Auswahlregeln; niemals technische IDs erfinden.
-- Vor Schreibzugriffen Backup, Vorschau, Freigabe und Rollback implementieren.
-- Tests und Status aktualisieren. Kein Release ohne Freigabe.
+# Smart Bouquet Manager – agent contract
+Read this file, README.md, IMPLEMENTATION_STATUS.md and docs/ before changes. Root AGENTS.md also applies.
+## Mission
+Build a small standalone native-to-Enigma2 Linux application for the original VU+ Duo 4K, OpenATV 8.0.1, ARM cortexa15hf-neon-vfpv4. User interface in German initially, responsive Safari/browser on Mac, iPad and iPhone. No dependence on MediaStudio or OpenWebif for web availability; optionally integrate through documented APIs. Prefer standard Python 3 and minimal runtime footprint. Verify actual interpreter, libraries, filesystem, init system and opkg architecture on receiver before asserting support.
+## Functional requirements
+1. Import official ASTRA 19.2 E XLSX and optional single-channel detail URLs. Verify actual export schema using user-provided original file; check terms before automated downloads, never bypass access controls. Record origin, retrieval date, schema version, hash; preserve raw input locally only. Handle changed schema explicitly and report rejected records. Support manual import without network.
+2. Parse actual lamedb v4/v5 and satellite transponders. Preserve service IDs and namespace, TSID, ONID, service type. Match orbital position, frequency, polarization, symbol rate and ID where available, then normalized name or reviewed aliases. Multiple or missing candidates remain unresolved. Never invent references; scanning/tuning validation is distinct from metadata matching.
+3. Filter country of origin D/A/CH, target market and language separately; HD/UHD, FTA, encrypted, provider/HD+ and genre. Unknown values stay unknown. Actual card entitlement or decoder support requires device evidence. Separate FTA and subscription lists. Shopping exclusion optional, not silently imposed.
+4. Web: import, source/status, searchable catalogue, filters, unresolved review, multi-bouquet editor, ordering, duplicate checks, preview/diff, export and later explicit apply/restore. Do not silently drop stations. Keep all existing unrelated bouquets and radio lists.
+5. Apply only after explicit user approval: validate refs against latest local data, lock, detect concurrent modification, snapshot all affected files, atomic file replacement, documented reload, verification and rollback. Never restart receiver or interrupt recordings without approval; test crash/recovery and partial failures.
+6. Optional OpenAI Responses API, structured schema for selection/order/labels only. Send minimal permitted catalogue fields, never credentials/card IDs/config backups; explicit opt-in, configurable model and timeouts, budget and failure handling. Local deterministic rules always available. Validate AI output against known references; no tool execution or arbitrary filesystem access. Check current official API docs before implementing.
+7. Versioned REST API for later MediaStudio integration, no DLNA, no change to MediaStudio repository. Document capabilities, errors and authentication.
+## Security and operations
+Loopback default; SSH tunnel for development. LAN access requires authentication, CSRF defenses, validated Host/Origin, safe cookie/session handling and a documented TLS strategy. No unauthenticated write endpoints. Least privilege, allowlisted paths, bounded upload/decompression/XML parsing, escaped HTML, request deadlines and resource caps. Treat external metadata as untrusted. Store API key outside git with restrictive permissions; redact logs. No root shell through web UI. Review package lifecycle scripts and preserve user data.
+## Engineering
+Use modular Python, type annotations, deterministic tests and dependency injection at IO boundaries. Split current app.py/astra.py gradually while preserving existing behavior. Use Makefile and GitHub Actions. Unit, integration, contract, HTTP security, packaging, rollback, and real hardware tests; fixtures synthetic or explicitly licensed/sanitized. No claims of compatibility without evidence. Version package consistently; build IPK, validate archive and install/remove on device, publish SHA256 and preferably signed manifest. CI artifact is not a public release. Release only after explicit approval.
+## Done criteria
+Tests pass, documentation and ADRs updated, status reflects verified facts, no unrelated edits, no secrets. Record exact commands and limitations. Do not mark planned features complete. Before merging inspect diff and CI; before device writes preserve recovery path.
