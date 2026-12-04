@@ -1,0 +1,27 @@
+name: Smart Bouquet Manager CI
+on:
+  push:
+    paths:
+      - 'SmartBouquetManager/**'
+      - '.github/workflows/smartbouquet.yml'
+  pull_request:
+    paths:
+      - 'SmartBouquetManager/**'
+      - '.github/workflows/smartbouquet.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: SmartBouquetManager
+    steps:
+      - uses: actions/checkout@v4
+      - run: make package
+      - run: cd dist && sha256sum -c SHA256SUMS && tar -tzf smartbouquetmanager.ipk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smartbouquetmanager-ipk
+          path: SmartBouquetManager/dist/
