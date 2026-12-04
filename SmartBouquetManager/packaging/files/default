@@ -1,0 +1,4 @@
+# Options passed to "smartbouquetmanager serve".
+# LAN example (set a password first: smartbouquetmanager set-password):
+# SBM_OPTIONS="--bind 0.0.0.0 --host-name vuduo4k.local --certfile /etc/smartbouquetmanager/cert.pem --keyfile /etc/smartbouquetmanager/key.pem"
+SBM_OPTIONS="--port 8090"

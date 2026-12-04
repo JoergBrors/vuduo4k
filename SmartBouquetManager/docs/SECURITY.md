@@ -1,3 +1,22 @@
 # Security and privacy
-Threats: public repo secret leakage, hostile XLSX/XML and metadata, prompt injection, DNS rebinding/CSRF, unauthorized bouquet writes, symlink/path traversal, interrupted updates, recordings disrupted, compromised dependencies. Current loopback prototype is not a hardened public server; use SSH tunnel only.
-Controls to implement: validate Host/Origin, auth and CSRF for LAN, TLS strategy, size/time/rate caps, strict parser, escaped UI, allowlisted paths and no arbitrary commands, restrictive file permissions, atomic backups and rollback, redacted structured logs, least privilege. Validate all references against local database; treat ASTRA and AI output as untrusted. No keys, serials, OSCam config, private backups, IP addresses or actual source data in git. For optional OpenAI, obtain consent, send minimum metadata, store key outside repository, set timeouts and cost limits, allow offline use. Verify source terms before automated downloads or redistribution. Review CI permissions, pin reviewed actions and dependencies, use approved release only; no secrets in artifacts. If secret accidentally committed revoke and rotate, then clean history with owner approval.
+## Controls
+- Default bind 127.0.0.1. Other addresses require a password, `--host-name`, and TLS or the explicit `--allow-plaintext-lan`.
+- PBKDF2-SHA256 (200,000 iterations); in-memory sessions, 30 min idle; HttpOnly, SameSite=Strict, Secure with TLS; 5 login attempts per minute.
+- CSRF token, Origin and Host checks, strict CSP, no HTML injection (UI uses `textContent`).
+- Bounded uploads, ZIP entry/size limits, DTD and non-UTF-8 XML rejected, 20 s socket timeout, 8 concurrent requests.
+- Fixed file names, symlinks refused, atomic writes, no shell commands from the web UI.
+- Data directory 0700, state files 0600.
+- Errors are logged with request id only.
+
+## Privacy
+No telemetry. Network use: update check (on click, to GitHub), assistant (on consent, to OpenAI: instruction text and genre/language/provider/country vocabulary; `store: false`), OpenWebif on loopback. The OpenAI key comes from `OPENAI_API_KEY` or `openai.key` (mode 600) and cannot be set or read through the web UI. OpenAI's own retention rules still apply.
+
+## Known risks
+- The service runs as root on OpenATV (it must write `/etc/enigma2`); no privilege separation.
+- Without a password any local process or SSH-tunnel user has full access.
+- Plain HTTP on the LAN exposes the password; prefer TLS or SSH tunnel.
+- Login throttling is global, so another client can block logins for a minute.
+- SHA256SUMS from the same release does not authenticate the publisher; releases are unsigned.
+- No independent security review.
+
+Never commit receiver backups, OSCam configuration, card identifiers, keys, addresses or source data. If a secret is committed: revoke, rotate, then clean history with owner approval.

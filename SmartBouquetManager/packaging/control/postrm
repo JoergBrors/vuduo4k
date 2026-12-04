@@ -1,0 +1,9 @@
+#!/bin/sh
+# User data in /etc/smartbouquetmanager (including backups) is kept on purpose.
+[ -n "$D" ] && exit 0
+rm -rf /opt/smartbouquetmanager/sbm/__pycache__
+rmdir /opt/smartbouquetmanager/sbm /opt/smartbouquetmanager 2>/dev/null || true
+if [ ! -e /etc/init.d/smartbouquetmanager ] && command -v update-rc.d >/dev/null 2>&1; then
+    update-rc.d smartbouquetmanager remove
+fi
+exit 0

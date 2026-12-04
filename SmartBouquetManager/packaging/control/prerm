@@ -1,0 +1,4 @@
+#!/bin/sh
+[ -n "$D" ] && exit 0
+/etc/init.d/smartbouquetmanager stop || true
+exit 0

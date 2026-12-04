@@ -1,0 +1,8 @@
+Package: smartbouquetmanager
+Version: @VERSION@
+Architecture: all
+Maintainer: Smart Bouquet Manager project
+Section: extra
+Priority: optional
+Depends: python3
+Description: Enigma2 sender catalogue and bouquet manager with backup and rollback

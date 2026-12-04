@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Bouquet Manager</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><h1>Smart Bouquet Manager</h1><button id="logout" hidden>Abmelden</button></header>
+<p id="message" role="status" aria-live="polite"></p>
+<form id="login" hidden>
+  <label>Passwort <input type="password" id="password" autocomplete="current-password" required></label>
+  <button>Anmelden</button>
+</form>
+<div id="app" hidden>
+<nav id="tabs">
+  <button data-tab="dashboard">Übersicht</button>
+  <button data-tab="services">Sender</button>
+  <button data-tab="catalog">ASTRA &amp; Abgleich</button>
+  <button data-tab="bouquets">Bouquets</button>
+  <button data-tab="apply">Übernahme</button>
+  <button data-tab="assistant">Assistent</button>
+  <button data-tab="system">System</button>
+</nav>
+
+<section id="dashboard"><dl id="status"></dl></section>
+
+<section id="services">
+  <form id="filters">
+    <input name="text" type="search" placeholder="Sender suchen" aria-label="Sender suchen">
+    <select name="kind" aria-label="Art"><option value="tv">TV</option><option value="radio">Radio</option><option value="">Alle</option></select>
+    <select name="access" aria-label="Zugang"><option value="">Zugang: alle</option><option value="fta">Frei empfangbar</option><option value="encrypted">Verschlüsselt</option><option value="unknown">Unbekannt</option></select>
+    <select name="qualities" aria-label="Qualität"><option value="">Qualität: alle</option><option>SD</option><option>HD</option><option>UHD</option></select>
+    <select name="countries" aria-label="Herkunftsland"><option value="">Herkunftsland: alle</option></select>
+    <select name="languages" aria-label="Sprache"><option value="">Sprache: alle</option></select>
+    <select name="genre" data-filter="genres" aria-label="Genre"><option value="">Genre: alle</option></select>
+    <select name="provider" data-filter="providers" aria-label="Anbieter"><option value="">Anbieter: alle</option></select>
+    <select name="categories" aria-label="Kategorie"><option value="">Kategorie: alle</option><option value="news">Nachrichten</option><option value="documentary">Dokumentationen</option><option value="movies">Filme/Serien</option><option value="sport">Sport</option><option value="music">Musik</option><option value="regional">Regional</option><option value="shopping">Shopping</option></select>
+    <select name="public" aria-label="Träger"><option value="">Öffentlich/privat</option><option value="true">Öffentlich-rechtlich (Heuristik)</option><option value="false">Übrige</option></select>
+    <select name="hdplus" aria-label="HD+"><option value="">HD+: egal</option><option value="true">HD+ laut Daten</option></select>
+  </form>
+  <p class="bar"><span id="count"></span>
+    <button id="selectAll">Alle angezeigten wählen</button>
+    <select id="target" aria-label="Zielbouquet"></select>
+    <button id="addSelected">Zum Bouquet hinzufügen</button></p>
+  <div class="scroll"><table><thead><tr><th></th><th>Sender</th><th>Qualität</th><th>Zugang</th><th>Anbieter</th><th>Genre</th><th></th></tr></thead><tbody id="serviceRows"></tbody></table></div>
+  <button id="more">Mehr laden</button>
+</section>
+
+<section id="catalog">
+  <p>XLSX-Datei selbst von astra.de herunterladen (private Nutzung) und hier hochladen. Es erfolgt kein automatischer Abruf.</p>
+  <p><label>Senderliste (XLSX) <input type="file" id="xlsx" accept=".xlsx"></label>
+     <button id="previewImport">Prüfen</button> <button id="commitImport" disabled>Importieren</button></p>
+  <p><label>Gespeicherte Senderdetailseite (HTML) <input type="file" id="detail" accept=".html,.htm"></label> <button id="importDetail">Übernehmen</button></p>
+  <pre id="importResult"></pre>
+  <p class="bar"><input id="channelText" type="search" placeholder="ASTRA-Sender suchen" aria-label="ASTRA-Sender suchen">
+    <select id="channelStatus" aria-label="Abgleich"><option value="">Alle</option><option value="unmatched">Nicht gefunden</option><option value="ambiguous">Mehrdeutig</option><option value="matched">Eindeutig</option><option value="reviewed">Manuell geprüft</option></select>
+    <span id="channelCount"></span></p>
+  <div class="scroll"><table><thead><tr><th>ASTRA-Sender</th><th>Transponder</th><th>Status</th><th>Zuordnung prüfen</th></tr></thead><tbody id="channelRows"></tbody></table></div>
+</section>
+
+<section id="bouquets">
+  <p class="bar"><select id="current" aria-label="Bouquet"></select>
+    <button id="newTv">Neues TV-Bouquet</button><button id="newRadio">Neues Radio-Bouquet</button>
+    <button id="rename">Umbenennen</button><button id="remove">Löschen</button></p>
+  <p class="bar"><label><input type="checkbox" id="multi"> Mehrfachauswahl</label><button id="up">▲</button><button id="down">▼</button><button id="drop">Auswahl entfernen</button>
+    <button id="sortName">Nach Name sortieren</button><button id="download">Exportieren</button>
+    <button id="save">Speichern</button><span id="dirty"></span></p>
+  <p>Mehrfachauswahl mit Klick, Umschalt, Strg/⌘. Verschieben per Drag &amp; Drop oder Alt+Pfeiltasten. Entf entfernt.</p>
+  <ul id="entries" role="listbox" aria-multiselectable="true" aria-label="Sender im Bouquet"></ul>
+  <details><summary>Intelligente Regeln (JSON)</summary>
+    <textarea id="rules" rows="12" aria-label="Regeln"></textarea>
+    <p><button id="generate">Vorschau erzeugen</button> <button id="adopt" disabled>Als Entwürfe übernehmen</button></p>
+    <pre id="proposal"></pre>
+  </details>
+</section>
+
+<section id="apply">
+  <p>Nur Dateien <code>userbouquet.sbm_*</code> und deren Einträge werden verändert. Vorher wird gesichert.</p>
+  <button id="makePlan">Änderungen anzeigen</button>
+  <pre id="diff"></pre>
+  <p><label><input type="checkbox" id="noRecording"> Es läuft keine Aufnahme (nötig, falls Status unbekannt)</label></p>
+  <button id="doApply" disabled>Auf Receiver übernehmen</button>
+  <h2>Backups</h2><ul id="backups"></ul>
+</section>
+
+<section id="assistant">
+  <p>Optional. Übertragen werden Ihre Anweisung sowie vorkommende Genres, Sprachen, Anbieter und Länder an OpenAI. Kosten fallen in Ihrem API-Konto an.</p>
+  <textarea id="prompt" rows="5" maxlength="2000" aria-label="Anweisung"></textarea>
+  <p><label><input type="checkbox" id="consent"> Ich stimme dieser Übertragung zu</label></p>
+  <button id="ask">Regeln vorschlagen</button>
+</section>
+
+<section id="system">
+  <h2>Assistent</h2>
+  <form id="settings">
+    <label>Modell <input name="openai_model" maxlength="100"></label>
+    <label>Anfragen pro Tag <input name="openai_daily_limit" type="number" min="0" max="100"></label>
+    <label>Max. Ausgabetokens <input name="openai_max_output_tokens" type="number" min="256" max="32000"></label>
+    <label>Zeitlimit (s) <input name="openai_timeout" type="number" min="5" max="180"></label>
+    <button>Speichern</button>
+  </form>
+  <p id="keyState"></p>
+  <h2>Diagnose</h2><button id="diagnose">Aktualisieren</button><pre id="diagnostics"></pre>
+  <h2>Update</h2><button id="update">Nach Release suchen</button><pre id="updateResult"></pre>
+</section>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

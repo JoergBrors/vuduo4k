@@ -1,0 +1,62 @@
+"""Deterministic matching of catalogue channels to local services."""
+from typing import Dict, List, Optional
+
+from .enigma2 import Service
+from .textutil import norm
+
+FREQUENCY_TOLERANCE = 2  # MHz
+RATE_TOLERANCE = 5  # ksym/s
+
+
+class Matcher:
+    def __init__(self, services: Dict[str, Service], aliases: Optional[Dict[str, List[str]]] = None,
+                 mappings: Optional[Dict[str, str]] = None):
+        self.services = services
+        self.mappings = mappings or {}
+        self.aliases = {norm(k): {norm(v) for v in values} for k, values in (aliases or {}).items()}
+        self._index: Dict[tuple, List[Service]] = {}
+        for service in services.values():
+            if service.frequency is not None:
+                key = (service.polarization, int(round(service.frequency)))
+                self._index.setdefault(key, []).append(service)
+
+    def same_transponder(self, channel: dict) -> List[Service]:
+        result = []
+        base = int(round(channel["frequency"]))
+        # One MHz wider than the tolerance so rounding cannot drop candidates.
+        for offset in range(-FREQUENCY_TOLERANCE - 1, FREQUENCY_TOLERANCE + 2):
+            for s in self._index.get((channel["polarization"], base + offset), ()):
+                if (abs(s.frequency - channel["frequency"]) <= FREQUENCY_TOLERANCE
+                        and abs(s.rate - channel["rate"]) <= RATE_TOLERANCE
+                        and channel.get("kind", "unknown") in ("unknown", s.kind)):
+                    result.append(s)
+        return result
+
+    def match(self, channel: dict) -> dict:
+        reviewed = self.mappings.get(channel.get("id", ""))
+        if reviewed and reviewed in self.services:
+            return {"status": "reviewed", "reference": reviewed, "candidates": [reviewed], "suggestions": []}
+        name = norm(channel["name"])
+        names = {name} | self.aliases.get(name, set())
+        nearby = self.same_transponder(channel)
+        candidates = sorted(s.ref for s in nearby if norm(s.name) in names)
+        status = "matched" if len(candidates) == 1 else "ambiguous" if candidates else "unmatched"
+        return {
+            "status": status,
+            "reference": candidates[0] if status == "matched" else None,
+            "candidates": candidates,
+            "suggestions": sorted(s.ref for s in nearby if s.ref not in candidates),
+        }
+
+    def match_all(self, channels: List[dict]) -> Dict[str, dict]:
+        results = {c["id"]: self.match(c) for c in channels}
+        # Two catalogue entries must not silently claim the same service.
+        claimed: Dict[str, List[str]] = {}
+        for cid, result in results.items():
+            if result["status"] == "matched":
+                claimed.setdefault(result["reference"], []).append(cid)
+        for ids in claimed.values():
+            if len(ids) > 1:
+                for cid in ids:
+                    results[cid].update(status="ambiguous", reference=None)
+        return results

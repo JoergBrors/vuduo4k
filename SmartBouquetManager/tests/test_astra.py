@@ -1,31 +1,68 @@
+import io
 import unittest
-import tempfile
 import zipfile
-from pathlib import Path
-from astra import catalog, match, read_xlsx, transponders
-class AstraTests(unittest.TestCase):
-    def test_import(self):
-        headers=["Name","Orb Pos.","Frequenz","Pol.","SR","Qualität","Paket / frei empfangbar","Verschlüsselungssystem"]
-        row=["Test HD","19.2°E","10994","h","22000","hd","Frei empfangbar","none"]
-        with tempfile.TemporaryDirectory() as d:
-            p=Path(d)/"test.xlsx"
-            def line(values):
-                return "<row>"+"".join(f'<c r="{chr(65+i)}1" t="inlineStr"><is><t>{v}</t></is></c>' for i,v in enumerate(values))+"</row>"
-            with zipfile.ZipFile(p,"w") as z:
-                z.writestr("xl/worksheets/sheet1.xml",'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+line(headers)+line(row)+'</sheetData></worksheet>')
-            channel=list(catalog(read_xlsx(p)))[0]
-            self.assertTrue(channel["fta"])
-            self.assertEqual(channel["frequency"],10994)
-    def test_matching(self):
-        ch=dict(name="Test HD",frequency=10994,polarization="H",rate=22000)
-        ref="1:0:19:1:2:3:C00000:0:0:0:"
-        tp={(0xc00000,2,3):(10994,"H",22000)}
-        self.assertEqual(match(ch,{ref:"Test HD"},tp)["reference"],ref)
-        self.assertEqual(match(ch,{ref:"Other HD"},tp)["status"],"unmatched")
-        self.assertEqual(match(ch,{ref:"Test HD",ref.replace(":1:2:",":4:2:"):"Test HD"},tp)["status"],"ambiguous")
-    def test_transponder(self):
-        with tempfile.TemporaryDirectory() as d:
-            p=Path(d)/"lamedb"
-            p.write_text("eDVB services /4/\ntransponders\n00c00000:0002:0003\n\ts 10994000:22000000:0:3:192:0\n/\nend\n")
-            # orbital position follows FEC in the v4 satellite record
-            self.assertEqual(transponders(p)[(0xc00000,2,3)],(10994,"H",22000))
+
+from sbm import astra
+
+from . import fixtures
+from .fixtures import row, xlsx
+
+
+def load(*rows):
+    return astra.catalog(astra.read_xlsx(xlsx(list(rows))))
+
+
+class ImportTests(unittest.TestCase):
+    def test_fields_and_german_thousands(self):
+        channels, rejected = load(row("A", frequency="11.347", rate="22.000"))
+        self.assertEqual(rejected, [])
+        c = channels[0]
+        self.assertEqual((c["frequency"], c["rate"], c["fta"], c["quality"], c["kind"]), (11347, 22000, True, "HD", "tv"))
+
+    def test_unknown_and_conflicting_access_is_never_fta(self):
+        channels, _ = load(row("empty", encryption=""), row("conflict", encryption="videoguard"),
+                           row("blank", access="", encryption=""), row("pay", access="Paket", encryption="videoguard"))
+        self.assertEqual([c["fta"] for c in channels], [None, None, None, False])
+        self.assertTrue(channels[1]["conflict"])
+
+    def test_rejections_are_reported(self):
+        channels, rejected = load(row("ok"), row("other", position="13.0°E"), row("bad", frequency="x"))
+        self.assertEqual(len(channels), 1)
+        self.assertEqual([r["row"] for r in rejected], [3, 4])
+
+    def test_header_may_follow_a_title_row(self):
+        data = xlsx([fixtures.HEADERS, row("A")], headers=["Senderliste"])
+        self.assertEqual(len(astra.catalog(astra.read_xlsx(data))[0]), 1)
+
+    def test_hostile_files(self):
+        def archive(name, content):
+            out = io.BytesIO()
+            with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr(name, content)
+            return out.getvalue()
+        sheet = "xl/worksheets/sheet1.xml"
+        for data in (b"not a zip", archive(sheet, '<!DOCTYPE x [<!ENTITY a "b">]><x/>'),
+                     archive(sheet, '<!DOCTYPE x><x/>'.encode("utf-16")), archive(sheet, "<broken"),
+                     archive(sheet, b" " * (astra.MAX_UNPACKED + 1))):
+            with self.assertRaises(ValueError):
+                list(astra.read_xlsx(data))
+        with self.assertRaises(ValueError):
+            astra.catalog(astra.read_xlsx(xlsx([["x"]], headers=["Foo"])))
+
+    def test_diff(self):
+        old, _ = load(row("A"), row("B"))
+        new, _ = load(row("A", frequency="11552"), row("C"))
+        result = astra.diff(old, new)
+        self.assertEqual((result["added"], result["removed"]), (["C"], ["B"]))
+        self.assertEqual(result["changed"], [{"name": "A", "fields": ["frequency"]}])
+
+    def test_detail_page(self):
+        page = ("<html><h1>Test Eins HD</h1><div>Herkunftsländer</div><div>Deutschland</div><div>Zielmärkte</div>"
+                "<span>Deutschland</span><span>Österreich</span><div>Frequenz (MHz)</div><div>11494</div>"
+                "<div>Polarisation</div><div>H</div><script>x</script></html>")
+        channels, _ = load(row("Test Eins HD"))
+        self.assertEqual(astra.apply_detail(channels, astra.parse_detail(page)), 1)
+        self.assertEqual(channels[0]["countries"], ["Deutschland"])
+        self.assertEqual(channels[0]["markets"], ["Deutschland", "Österreich"])
+        with self.assertRaises(ValueError):
+            astra.parse_detail("<html><h1>Nope</h1></html>")

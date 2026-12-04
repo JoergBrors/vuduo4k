@@ -1,27 +1,34 @@
 # Smart Bouquet Manager
-Development prototype for VU+ Duo 4K / OpenATV. The current implementation is read-only with bouquet export, not an installed service.
-## Quick start (macOS)
+Local web application for Enigma2 bouquets, targeting the original VU+ Duo 4K (`duo4k`) with OpenATV 8.0.1. Version 0.2.0: **tested with synthetic data only, not yet qualified on the receiver, not released.**
+
+## What it does
+- Reads lamedb v4/v5 (Astra 19.2° East, TV and radio).
+- Imports a manually downloaded ASTRA XLSX and saved channel detail pages, and reports added/removed/changed channels.
+- Matches deterministically; ambiguous or missing entries are left for review.
+- German web UI: search and filters, bouquet editor (multi-select, drag & drop, Alt+arrows), rule-based bouquets, export.
+- Previews a diff, backs up, applies atomically, rolls back on failure and restores on request.
+- Optional OpenAI assistant that proposes rules only. Everything else works without a key.
+
+## Try it on a Mac
 ```sh
-git clone https://github.com/JoergBrors/vuduo4k.git
-cd vuduo4k/SmartBouquetManager
+cd SmartBouquetManager
 make test
-python3 app.py --directory /path/to/sanitized/enigma2
+python3 -m sbm --directory /path/to/copy/of/enigma2 --data /tmp/sbm-data --no-openwebif
 ```
-Open http://127.0.0.1:8090. The directory needs a lamedb v4 file. Do not commit copied receiver data.
-## ASTRA import
-Download XLSX manually from https://astra.de/tv-radio-mehr/senderuebersicht?layout=list&pager=no and keep it outside git.
-```sh
-python3 astra.py sender.xlsx --lamedb /path/to/lamedb --fta-hd --german > report.json
-python3 astra.py sender.xlsx --lamedb /path/to/lamedb --fta-hd --german --bouquet > userbouquet.astra.tv
-```
-Only unique matches are exported. No automatic import into receiver; real ASTRA XLSX schema still unverified. German-language filtering is not country filtering.
+Open http://127.0.0.1:8090. Work on a copy; never commit receiver data.
+
+The previous commands still work: `python3 app.py --directory DIR` and `python3 astra.py sender.xlsx --lamedb FILE [--fta-hd --german --bouquet]`.
+
+## Data source
+Download the XLSX yourself from https://astra.de/tv-radio-mehr/senderuebersicht?layout=list&pager=no. The application never fetches from astra.de; see [ADR 0002](docs/adr/0002-astra-import.md). Do not redistribute the data.
+
+## Limits you should know
+- Country of origin and target market exist only after importing detail pages or correcting a sender manually. Without that, D/A/CH filters return nothing rather than guessing.
+- "Public broadcaster" is a name heuristic. HD+ is shown only when the data names HD+ as provider. Neither says anything about your card's entitlement.
+- Manual mapping offers only services on the same transponder.
+- Recording detection and reload need OpenWebif; without it you confirm and reload yourself.
+
 ## Documentation
-- [Architecture and data model](docs/ARCHITECTURE.md)
-- [Requirements and roadmap](docs/REQUIREMENTS.md)
-- [Development and testing](docs/DEVELOPMENT.md)
-- [Build, installation and operations](docs/OPERATIONS.md)
-- [API contract](docs/API.md)
-- [Security and privacy](docs/SECURITY.md)
-- [Agent handover](docs/HANDOVER.md)
-- [Implementation status](IMPLEMENTATION_STATUS.md)
-- [ADR 0001](docs/adr/0001-local-first.md), [ADR 0002](docs/adr/0002-astra-import.md), [ADR 0003](docs/adr/0003-release-and-safety.md)
+[Installation](docs/INSTALL.md) · [Operations](docs/OPERATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Security](docs/SECURITY.md) · [Testing](docs/TESTING.md) · [Development](docs/DEVELOPMENT.md) · [Requirements](docs/REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Handover](docs/HANDOVER.md) · [Status](IMPLEMENTATION_STATUS.md)
+
+ADRs: [0001](docs/adr/0001-local-first.md) · [0002](docs/adr/0002-astra-import.md) · [0003](docs/adr/0003-release-and-safety.md) · [0004](docs/adr/0004-json-storage-and-transactions.md) · [0005](docs/adr/0005-web-security.md) · [0006](docs/adr/0006-openai-rules-only.md)

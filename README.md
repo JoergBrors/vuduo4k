@@ -1,8 +1,8 @@
 # VU+ Duo 4K utilities
 Independent tools for the original VU+ Duo 4K (duo4k, not duo4kse) and OpenATV.
-- [Smart Bouquet Manager](SmartBouquetManager/README.md): local sender database, ASTRA import, bouquet planning and export.
+- [Smart Bouquet Manager](SmartBouquetManager/README.md): web UI for ASTRA import, matching, bouquet editing and reversible apply.
 - [SettingCheck](SettingCheck/): existing PowerShell setup reporting.
 - [Agent instructions](AGENTS.md)
 - [Development handover](SmartBouquetManager/docs/HANDOVER.md)
 - [CI builds](https://github.com/JoergBrors/vuduo4k/actions)
-Current software is a development prototype, not a released or hardware-qualified product. No private receiver configurations belong in this repository.
+Current software is tested with synthetic data only; it is not released or hardware-qualified. No private receiver configurations belong in this repository.

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Offline image builds (D set) must not touch the running system.
+[ -n "$D" ] && exit 0
+mkdir -p /etc/smartbouquetmanager
+chmod 700 /etc/smartbouquetmanager
+if ! /usr/bin/smartbouquetmanager check; then
+    echo "Python-Module fehlen (siehe oben); Dienst wird nicht gestartet." >&2
+    exit 0
+fi
+command -v update-rc.d >/dev/null 2>&1 && update-rc.d smartbouquetmanager defaults 90 10
+/etc/init.d/smartbouquetmanager restart || echo "Dienststart fehlgeschlagen." >&2
+exit 0
