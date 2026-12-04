@@ -1,7 +1,8 @@
 """Mark tests that use real servers or file transactions as integration tests."""
 import pytest
 
-INTEGRATION = {"test_web", "test_apply", "test_receiver_contract", "test_astra_source", "test_templates_snapshots", "test_scan"}
+INTEGRATION = {"test_web", "test_apply", "test_receiver_contract", "test_astra_source", "test_templates_snapshots", "test_scan",
+               "test_scan_plugin"}
 
 
 def pytest_collection_modifyitems(items):

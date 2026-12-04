@@ -106,7 +106,8 @@ class Receiver:
                 continue
             if slot.config_mode_dvbs in ("nothing", "loopthrough", "satposdepends", "equal"):
                 continue
-            if ORBITAL not in [position for position, _name in nimmanager.getSatListForNim(slot.slot)]:
+            # entries are (position, name, flags) on OpenATV 8.0
+            if ORBITAL not in [entry[0] for entry in nimmanager.getSatListForNim(slot.slot)]:
                 continue
             result.append(slot)
         return result
