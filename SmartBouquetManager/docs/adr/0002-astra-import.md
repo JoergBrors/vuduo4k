@@ -1,0 +1,3 @@
+# ADR 0002 – ASTRA offline import
+Quelle: https://astra.de/tv-radio-mehr/senderuebersicht?layout=list&pager=no
+Die angezeigte Tabelle enthält Name, Sprache, Orb Pos., Verschlüsselungssystem, Qualität, Pol., SR, Frequenz und Paket / frei empfangbar. Das XLSX-Binärformat der tatsächlichen Exportdatei ist noch nicht praktisch verifiziert. Import nutzt erste Standard-XLSX-Tabelle, Header-Aliase, Größenlimit und keine Netzwerkanfragen. Herkunft nur aus explizitem Herkunftsfeld, nicht aus Empfangsland. Keine regelmäßigen Downloads bis Nutzungsrechte geklärt. Matching erfordert eindeutigen Namen plus Transponder; Abweichungen bleiben ungeklärt. Keine KI-generierten IDs. CLI schreibt nur stdout.
