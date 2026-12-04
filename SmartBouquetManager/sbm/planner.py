@@ -18,7 +18,7 @@ def default_profile() -> dict:
     return {"country": "DE", "state": "", "city": "", "era": "modern", "scope": "all", "quality": "best",
             "hdplus": False, "paytv": False, "regional": True, "dedupe": True, "max_channels": 0,
             "pinned": [], "favourites": [], "exclude": [], "themes": [], "interests": [],
-            "keep_bouquet": "", "keep_first": 0, "wish": ""}
+            "keep_bouquet": "", "keep_first": 0, "wish": "", "group_all": True}
 
 
 def clean_profile(raw) -> dict:
@@ -122,6 +122,15 @@ def _variant_rank(variant: list, family: str, profile: dict) -> int:
     return 0 if set(variant) & set(national[profile["country"]]) else 2
 
 
+def _excluded(row: dict, family: str, profile: dict) -> bool:
+    return any(norm(x) and (contains(row["name"], x) or resolve_family(x) == family != "") for x in profile["exclude"])
+
+
+def _usable(row: dict, family: str, profile: dict) -> bool:
+    hdplus = row["hdplus"] is True or (row["quality"] == "HD" and family in k.PRIVATE_HDPLUS and row["fta"] is False)
+    return row["fta"] is not False or profile["paytv"] or (profile["hdplus"] and hdplus)
+
+
 def candidates(rows: list, profile: dict):
     """One entry per programme with the best usable local service. Returns (candidates, blocked names)."""
     order = QUALITY_ORDERS[profile["quality"]]
@@ -135,15 +144,13 @@ def candidates(rows: list, profile: dict):
             continue
         # third programmes and ORF2: one regional variant per family unless the user wants all
         group = family if profile["dedupe"] and family else key if profile["dedupe"] else row["ref"]
-        hdplus = row["hdplus"] is True or (row["quality"] == "HD" and family in k.PRIVATE_HDPLUS and row["fta"] is False)
-        usable = row["fta"] is not False or profile["paytv"] or (profile["hdplus"] and hdplus)
         if profile["scope"] == "public" and not row["public"]:
             continue
         if profile["scope"] == "free" and row["fta"] is False:
             continue
-        if any(norm(x) and (contains(row["name"], x) or resolve_family(x) == family != "") for x in profile["exclude"]):
+        if _excluded(row, family, profile):
             continue
-        if not usable:
+        if not _usable(row, family, profile):
             blocked.setdefault(group, row["name"])
             continue
         rank = (_variant_rank(variant, family, profile), order.index(row["quality"]) if row["quality"] in order else 2,
@@ -151,7 +158,9 @@ def candidates(rows: list, profile: dict):
         if group not in groups or rank < groups[group][0]:
             groups[group] = (rank, {"key": key, "family": family, "ref": row["ref"], "name": row["name"],
                                     "quality": row["quality"], "genre": row["genre"], "public": row["public"],
-                                    "access": {True: "frei", False: "verschlüsselt", None: "unbekannt"}[row["fta"]]})
+                                    "access": {True: "frei", False: "verschlüsselt", None: "unbekannt"}[row["fta"]],
+                                    "provider": row.get("provider", ""), "languages": row.get("languages", []),
+                                    "countries": row.get("countries", []), "hdplus": row.get("hdplus") is True})
     result = [entry for _, entry in sorted(groups.values(), key=lambda g: (norm(g[1]["name"]), g[1]["ref"]))]
     return result, sorted(name for group, name in blocked.items() if group not in groups)
 
@@ -239,9 +248,47 @@ def enforce(plan: list, pool: list, profile: dict, kept: list):
                               "access": entry["access"], "reason": reason})
         limit = profile["max_channels"] if number == 0 else 0
         items = items[:limit or MAX_ITEMS]
-        result.append({"name": rules.check_title(bouquet["name"]), "kind": "tv",
+        result.append({"name": rules.check_title(bouquet["name"]), "kind": "tv", "reason": bouquet.get("reason", ""),
                        "refs": [i["ref"] for i in items], "items": items})
     return result, missing
+
+
+def group_rest(bouquets: list, rows: list, pool: list, profile: dict):
+    """Put every service that no bouquet holds into a rest group. Returns (groups, excluded count)."""
+    used = {ref for b in bouquets for ref in b["refs"]}
+    offered = {e["ref"]: e for e in pool}
+    groups: dict = {}
+    excluded = 0
+    for row in sorted(rows, key=lambda r: (norm(r["name"]), r["ref"])):
+        if row["ref"] in used:
+            continue
+        _, family, _ = programme(row["name"])
+        entry = offered.get(row["ref"])
+        if _excluded(row, family, profile):
+            excluded += 1
+            continue
+        if row["kind"] == "radio":
+            title = "Radio"
+        elif entry:
+            theme = next((t for t in k.THEMES if _in_theme(entry, t)), None)
+            title = "Weitere: " + k.THEMES[theme][0] if theme else "Weitere Sender"
+        elif not _usable(row, family, profile):
+            title = "Verschlüsselt (nicht freigeschaltet)"
+        elif family in k.THIRDS or family == "orf2":
+            title = "Weitere Regionalprogramme"
+        else:
+            title = "Weitere Varianten und Sender"
+        groups.setdefault((row["kind"], title), []).append(
+            {"ref": row["ref"], "name": row["name"], "quality": row["quality"],
+             "access": {True: "frei", False: "verschlüsselt", None: "unbekannt"}[row["fta"]], "reason": ""})
+    result = []
+    for (kind, title), items in sorted(groups.items()):
+        for start in range(0, len(items), MAX_ITEMS):
+            part = items[start:start + MAX_ITEMS]
+            name = title if not start else f"{title} {start // MAX_ITEMS + 1}"
+            result.append({"name": name, "kind": kind, "refs": [i["ref"] for i in part], "items": part,
+                           "reason": "Lokal ergänzt, damit kein Sender fehlt"})
+    return result, excluded
 
 
 def finish(plan: list, rows: list, pool: list, blocked: list, profile: dict, kept: list, source: str) -> dict:
@@ -255,6 +302,13 @@ def finish(plan: list, rows: list, pool: list, blocked: list, profile: dict, kep
     if not any(b["refs"] for b in bouquets):
         diagnostics["hint"] = ("lamedb enthält keine TV-Sender" if not diagnostics["local_tv_services"]
                                else "Kein Kandidat: Umfang, Ausschlüsse und HD+/Pay-TV-Einstellung prüfen")
-    return {"source": source, "bouquets": [b for b in bouquets if b["refs"]], "missing": missing,
+    bouquets = [b for b in bouquets if b["refs"]]
+    if profile["group_all"]:
+        rest, excluded = group_rest(bouquets, rows, pool, profile)
+        bouquets += rest
+        diagnostics["excluded"] = excluded
+    placed = {ref for b in bouquets for ref in b["refs"]}
+    diagnostics.update(services=len(rows), unassigned=sum(r["ref"] not in placed for r in rows))
+    return {"source": source, "bouquets": bouquets, "missing": missing,
             "not_found": expected, "blocked": blocked[:100], "diagnostics": diagnostics,
             "knowledge": k.VERSION, "profile": profile}

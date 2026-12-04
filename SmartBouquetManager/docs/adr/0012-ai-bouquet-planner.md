@@ -13,6 +13,9 @@ The model could only produce AND-combined filters, and unknown metadata never sa
 
 One call instead of separate intent, planning and explanation calls: fewer costs and requests. Service references, frequencies and receiver data stay local.
 
+## Revision (same day): compact data and complete grouping
+The channel list is sent as a `|`-separated table with legends for repeated texts; the model answers with numbers and one reason per bouquet instead of one per channel. With `group_all` (default) every service not placed by the plan is grouped locally (themes, variants, encrypted, radio); only the user's explicit exclusions stay out. Radio and variants are not sent to the model.
+
 ## Consequences
 - Channel names of the receiver now leave the house when the user ticks the consent box (before: only vocabulary).
 - With AI, hard limits (scope, access, exclusions, fixed positions) come from the form; the free text only steers selection and order among candidates.

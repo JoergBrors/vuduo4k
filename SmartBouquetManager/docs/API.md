@@ -30,7 +30,7 @@ Every POST needs `X-CSRF-Token` from `GET /api/v1/session` (or from login). With
 | POST apply | `{plan_id, approved:true, no_recording}` | backup, reloaded |
 | POST restore | `{backup_id, approved:true, no_recording, force}` | |
 | GET profile | | stored planner profile |
-| POST planner | `{profile, ai:false\|true, consent}` | source, bouquets (name, refs, items with reason), missing, not_found, blocked, diagnostics; with AI: notes, model, tokens, rejected_ids |
+| POST planner | `{profile, ai:false\|true, consent}` | source, bouquets (name, refs, items with reason), missing, not_found, blocked, diagnostics; with AI: notes, model, tokens, rejected_ids, placed_by_model; diagnostics.unassigned/excluded; profile `group_all` (default true) |
 | POST settings | `openai_model, openai_daily_limit, openai_max_output_tokens, openai_timeout, astra_consent, astra_interval, scan_auto` | |
 | GET scan | | plugin (alive), state, reason, total, remaining, current, slot, signal, tuners, failed, log, results (`neu\|geändert\|bekannt`), command, auto |
 | GET scan/targets | | transponders from satellites.xml with reason and missing channels |

@@ -455,7 +455,7 @@ async function loadPlanner() {
 function readProfile() {
   const f = $("planner").elements, profile = {wish: $("wish").value};
   for (const key of ["country", "state", "era", "scope", "quality", "keep_bouquet"]) profile[key] = f[key].value;
-  for (const key of ["hdplus", "paytv", "regional", "dedupe"]) profile[key] = f[key].checked;
+  for (const key of ["hdplus", "paytv", "regional", "dedupe", "group_all"]) profile[key] = f[key].checked;
   for (const key of ["max_channels", "keep_first"]) profile[key] = Number(f[key].value || 0);
   for (const key of LINE_FIELDS) profile[key] = f[key].value.split("\n").map((v) => v.trim()).filter(Boolean);
   for (const key of LIST_FIELDS) profile[key] = [...f[key].selectedOptions].map((o) => o.value);
@@ -487,9 +487,9 @@ async function makeProposal(ai) {
 async function showPlan(ai) {
   const r = await api("planner", {profile: readProfile(), ai, consent: $("consent").checked});
   proposal = r.bouquets;
-  const groups = r.bouquets.map((b) => ({title: b.name + " (" + b.items.length + " Sender)", text: b.items.map((i, n) =>
+  const groups = r.bouquets.map((b) => ({title: b.name + " (" + b.items.length + " Sender)", text: (b.reason ? b.reason + "\n\n" : "") + b.items.map((i, n) =>
     (n + 1) + ". " + i.name + (i.quality ? " [" + i.quality + "]" : "") + (i.access === "frei" ? "" : " (" + i.access + ")")
-    + " – " + i.reason).join("\n")}));
+    + (i.reason ? " – " + i.reason : "")).join("\n")}));
   const lines = [];
   if (r.missing.length) lines.push("Fest gewünscht, aber nicht verfügbar: " + r.missing.join(", "));
   if (r.not_found.length) lines.push("Üblich, aber nicht in Ihrer Senderliste: " + r.not_found.join(", "));
@@ -505,6 +505,9 @@ async function showPlan(ai) {
   $("adopt").disabled = !proposal.length;
   const count = r.bouquets.reduce((sum, b) => sum + b.items.length, 0);
   const answer = [(r.ai ? "KI-Antwort" : "Ohne KI geplant") + ": " + count + " Sender in " + r.bouquets.length + " Bouquet(s). Siehe Vorschau."];
+  answer.push(r.diagnostics.services + " Sender in lamedb, ohne Gruppe: " + r.diagnostics.unassigned
+    + (r.diagnostics.excluded ? " (davon von Ihnen ausgeschlossen: " + r.diagnostics.excluded + ")" : ""));
+  if (r.ai) answer.push("Von der KI eingeordnet: " + r.ai.placed_by_model + " von " + r.ai.candidates_sent + ", Rest lokal.");
   if (r.ai && r.ai.notes) answer.push("Hinweis der KI: " + r.ai.notes);
   if (r.diagnostics.hint) answer.push(r.diagnostics.hint);
   planState(answer.join("\n"), !count);

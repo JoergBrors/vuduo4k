@@ -62,7 +62,6 @@ class RequestExamples(unittest.TestCase):
         result = plan("Ich habe HD+.", era="2000", state="BY")
         self.assertEqual(names(result)[3:6], ["RTL HD", "SAT.1 HD", "ProSieben HD"])
         without = plan(era="2000", state="BY")
-        self.assertIn("RTL HD", without["blocked"] + ["RTL HD"])
         self.assertNotIn("RTL HD", names(without))
 
     def test_pinned_quality_exclude_themes_and_missing(self):
@@ -74,6 +73,18 @@ class RequestExamples(unittest.TestCase):
         self.assertIn("tagesschau24 HD", names(result, 1))
         self.assertIn("KiKA HD", names(result, 2))
         self.assertEqual(len(names(result)), len(set(names(result))))
+
+    def test_every_service_ends_up_in_a_group(self):
+        radio = dict(row(900, "Sim Radio", "", True, False), kind="radio")
+        profile = planner.clean_profile({"scope": "main", "max_channels": 3, "exclude": ["WELT"]})
+        rows = ROWS + [radio]
+        pool, blocked = planner.candidates(rows, profile)
+        result = planner.finish(planner.local_plan(pool, profile), rows, pool, blocked, profile, [], "local")
+        placed = [ref for b in result["bouquets"] for ref in b["refs"]]
+        self.assertEqual(set(placed), {r["ref"] for r in rows if r["name"] != "WELT"})
+        self.assertEqual((result["diagnostics"]["unassigned"], result["diagnostics"]["excluded"]), (1, 1))
+        self.assertIn(("radio", "Radio"), [(b["kind"], b["name"]) for b in result["bouquets"]])
+        self.assertEqual(len(result["bouquets"][0]["refs"]), 3)
 
     def test_every_region_puts_its_third_programme_third(self):
         for state, (family, _) in k.REGIONS.items():
@@ -123,20 +134,26 @@ class ModelTests(unittest.TestCase):
         return assistant.run(self.store, "Wunsch", self.pool, self.profile, "key", send)
 
     def test_order_is_kept_invented_ids_dropped_no_references_sent(self):
-        items = [{"id": i, "reason": "r"} for i in ("c003", "c999", "c001", "c003")]
-        result = self.run_with({"bouquets": [{"name": "Neu", "items": items}], "notes": ""})
-        self.assertEqual(result["rejected_ids"], 1)
+        result = self.run_with({"bouquets": [{"name": "Neu", "reason": "r", "ids": [3, 999, 1, 3]}], "notes": ""})
+        self.assertEqual((result["rejected_ids"], result["placed_by_model"]), (1, 2))
         bouquets, _ = planner.enforce(result["plan"], self.pool, dict(self.profile, pinned=["ZDF"]), [])
         self.assertEqual([i["name"] for i in bouquets[0]["items"]],
                          ["ZDF HD", self.pool[2]["name"], self.pool[0]["name"]])
-        text = json.dumps(self.seen[0])
+        text = self.seen[0]["input"]
         self.assertNotIn("REF", text)
-        self.assertNotIn("wish", json.loads(self.seen[0]["input"])["profile"])
+        self.assertNotIn('"wish"', text)
         self.assertFalse(self.seen[0]["store"])
+
+    def test_table_is_compact_and_cannot_be_broken_by_names(self):
+        entry = dict(self.pool[0], name="Evil|x\nid", genre="News", provider="P", languages=["Deutsch"])
+        lines = assistant.table([entry, dict(entry, name="Zwei")]).split("\n")
+        self.assertIn("provider: 1=P", lines)
+        self.assertEqual(lines[-2].split("|")[:5], ["1", "Evil x id", entry["quality"], "1", "1"])
+        self.assertEqual(len(lines[-1].split("|")), 8)
 
     def test_only_invalid_answers_fail_and_limit(self):
         with self.assertRaisesRegex(ValueError, "keinen gültigen Sender"):
-            self.run_with({"bouquets": [{"name": "x", "items": [{"id": "zzz", "reason": ""}]}], "notes": ""})
+            self.run_with({"bouquets": [{"name": "x", "reason": "", "ids": [0]}], "notes": ""})
         with self.assertRaisesRegex(ValueError, "Schema"):
             self.run_with({"x": 1})
         with self.assertRaisesRegex(ValueError, "Tageslimit"):
