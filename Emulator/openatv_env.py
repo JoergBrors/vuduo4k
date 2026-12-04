@@ -116,7 +116,7 @@ def arm_test() -> int:
     # test_packaging and test_hil exercise host tooling, not the receiver runtime.
     modules = ["tests." + name for name in ("test_app", "test_astra", "test_matching_rules", "test_apply",
                                             "test_web", "test_misc", "test_receiver_contract", "test_astra_source",
-                                            "test_templates_snapshots", "test_scan", "test_planner")]
+                                            "test_templates_snapshots", "test_scan", "test_planner", "test_receiver_bouquets")]
     command = ["docker", "run", "--rm", "--network", "none", "--platform", lock()["platform"],
                "-e", "PYTHONDONTWRITEBYTECODE=1"]
     for name in ("sbm", "tests", "enigma2plugin", "app.py", "astra.py"):  # never the repository root

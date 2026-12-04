@@ -92,6 +92,9 @@ def scenario(page, url: str, root: Path, app) -> None:
     page.wait_for_selector("#entries li", state="attached")
     assert not page.is_visible("#entries"), "channel list must start collapsed"
     assert page.locator('#planner [name="state"] option').count() == 17
+    page.click("#receiverTitle")
+    until(lambda: page.locator("#receiverList li").count() >= 1)
+    page.click("#receiverTitle")
     page.click("#entriesTitle")
     page.wait_for_selector("#entries li")
     assert "Eins" in first()
@@ -121,7 +124,7 @@ def scenario(page, url: str, root: Path, app) -> None:
     until(lambda: "eingereiht" in page.inner_text("#message"))
     page.click("#scanAbort")
     until(lambda: "abort" in page.inner_text("#scanState"))
-    assert page.inner_text("#scanBadge") == "Plugin nicht erreichbar"
+    assert "nicht installiert" in page.inner_text("#scanBadge")
     tab("system")
     page.click("#diagnose")
     until(lambda: len(page.inner_text("#diagnostics")) > 5)

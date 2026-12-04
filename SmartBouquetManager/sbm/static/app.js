@@ -55,7 +55,7 @@ const loaders = {
   services: () => loadServices(true),
   scan: async () => { await loadTargets(); await loadScan(); },
   catalog: async () => { await loadAstra(); await loadChannels(); },
-  bouquets: async () => { await loadNames(); renderBouquet(); await loadTemplates(); await loadPlanner(); },
+  bouquets: async () => { await loadNames(); renderBouquet(); await loadReceiver(); await loadTemplates(); await loadPlanner(); },
   apply: async () => { await loadBackups(); await loadSnapshots(); },
   assistant: loadSettings,
   system: async () => {},
@@ -391,7 +391,9 @@ async function loadTargets() {
 }
 async function loadScan() {
   const s = await api("scan");
-  $("scanBadge").textContent = s.plugin ? "Plugin aktiv" : "Plugin nicht erreichbar";
+  $("scanBadge").textContent = s.plugin ? "Plugin aktiv"
+    : s.installed ? "Plugin installiert, aber nicht aktiv: Oberfläche (GUI) ohne laufende Aufnahme neu starten"
+      : "Zusatzpaket smartbouquetmanager-scan ist nicht installiert";
   $("scanAuto").checked = s.auto;
   const lines = [];
   if (s.state) lines.push("Zustand: " + (SCAN_STATE[s.state] || s.state) + (s.reason ? " – " + s.reason : ""));
@@ -516,6 +518,25 @@ async function showPlan(ai) {
   say("Vorschlag prüfen und gegebenenfalls übernehmen.");
 }
 
+async function loadReceiver() {
+  const items = (await api("receiver-bouquets")).items;
+  $("receiverTitle").textContent = "Bouquets auf dem Receiver (" + items.length + ")";
+  $("receiverList").replaceChildren(...items.map((b) => {
+    const li = el("li"), box = el("details");
+    box.append(el("summary", b.name + " (" + b.kind + ", " + b.refs.length + " Sender"
+      + (b.skipped ? ", " + b.skipped + " Marker/Streams/unbekannte Einträge" : "") + (b.managed ? ", von dieser App" : "") + ")"),
+      el("pre", b.refs.map((r, n) => (n + 1) + ". " + (names[r] || r)).join("\n")));
+    const copy = el("button", "Als Kopie bearbeiten", {type: "button"});
+    copy.disabled = !b.refs.length;
+    copy.onclick = run(() => {
+      create(b.kind, b.name).refs = [...b.refs];
+      changed();
+      say("Kopie als Entwurf angelegt. Speichern nicht vergessen." + (b.skipped ? " Nicht kopiert: " + b.skipped + " Einträge." : ""));
+    });
+    li.append(box, copy);
+    return li;
+  }));
+}
 async function loadTemplates() {
   const t = await api("templates");
   if ($("state").options.length === 1) {

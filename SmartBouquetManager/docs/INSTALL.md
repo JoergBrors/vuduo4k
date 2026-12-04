@@ -16,6 +16,15 @@ sha256sum -c SHA256SUMS                      # macOS: shasum -a 256 -c SHA256SUM
 scp smartbouquetmanager.ipk root@RECEIVER:/tmp/
 ssh root@RECEIVER 'opkg install /tmp/smartbouquetmanager.ipk'
 ```
+## Optional scan plugin (experimental, never run on a receiver before your test)
+```sh
+cd /tmp
+B=https://github.com/JoergBrors/vuduo4k/releases/download/v0.2.0
+wget $B/smartbouquetmanager-scan.ipk $B/SHA256SUMS-scan
+sha256sum -c SHA256SUMS-scan && opkg update && opkg install /tmp/smartbouquetmanager-scan.ipk
+```
+Then restart the GUI yourself, while nothing records. If the GUI misbehaves: `opkg remove smartbouquetmanager-scan` and restart the GUI.
+
 ## With the install script
 ```sh
 sh tools/install.sh v0.2.0    # downloads that tag, verifies SHA256, then opkg install

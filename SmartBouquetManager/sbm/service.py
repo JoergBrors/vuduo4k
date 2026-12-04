@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Dict, Optional
 
-from . import __version__, assistant, astra, astra_source, planner, rules, scan, templates
+from . import __version__, assistant, astra, astra_source, planner, receiver_bouquets, rules, scan, templates
 from .apply import Applier, Conflict
 from .enigma2 import check_title, parse_lamedb, render_bouquet
 from .fsutil import atomic_write, refuse_symlink
@@ -43,6 +43,7 @@ class App:
         self.assist_send = assistant.transport
         self.scanner = scan.Control(data_dir)
         self.satellites = Path(os.environ.get("SBM_SATELLITES", "/etc/tuxbox/satellites.xml"))
+        self.scan_plugin = Path("/usr/lib/enigma2/python/Plugins/Extensions/SmartBouquetScan")
         self.recovered = self.applier.recover()
 
     def database(self):
@@ -281,7 +282,8 @@ class App:
             reviewed = scan.review(found, self.database().services.values(), self.store.load("catalog")["channels"])
         except (OSError, ValueError, KeyError, TypeError):
             reviewed = []
-        return dict(status, command=self.scanner.control().get("command"), results=reviewed,
+        installed = any((self.scan_plugin / name).is_file() for name in ("plugin.py", "plugin.pyc"))
+        return dict(status, installed=installed, command=self.scanner.control().get("command"), results=reviewed,
                     auto=self.store.load("settings").get("scan_auto") is True)
 
     def export(self, bouquet_id: str):
@@ -416,6 +418,9 @@ class App:
             raise ValueError("Ungültige Senderliste")
         profile = planner.locate(planner.clean_profile(raw))
         return {"refs": planner.habitual_sort({r["ref"]: r for r in self.rows()}, refs, profile)}
+
+    def existing_bouquets(self) -> list:
+        return receiver_bouquets.read(self.enigma_dir, self.database().services)
 
     def diagnostics(self) -> dict:
         usage = shutil.disk_usage(str(self.store.directory))

@@ -111,6 +111,7 @@ GET_ROUTES = {
     "/api/v1/astra": lambda app, q: app.astra_status(),
     "/api/v1/scan": lambda app, q: app.scan_status(),
     "/api/v1/scan/targets": lambda app, q: {"items": app.scan_targets()},
+    "/api/v1/receiver-bouquets": lambda app, q: {"items": app.existing_bouquets()},
     "/api/v1/profile": lambda app, q: app.profile(),
     "/api/v1/templates": lambda app, q: templates.catalogue(),
     "/api/v1/snapshots": lambda app, q: {"items": app.snapshots.list()},
