@@ -111,6 +111,7 @@ GET_ROUTES = {
     "/api/v1/astra": lambda app, q: app.astra_status(),
     "/api/v1/scan": lambda app, q: app.scan_status(),
     "/api/v1/scan/targets": lambda app, q: {"items": app.scan_targets()},
+    "/api/v1/profile": lambda app, q: app.profile(),
     "/api/v1/templates": lambda app, q: templates.catalogue(),
     "/api/v1/snapshots": lambda app, q: {"items": app.snapshots.list()},
 }
@@ -136,7 +137,7 @@ POST_ROUTES = {
     "/api/v1/plans": lambda app, b: app.plan(),
     "/api/v1/apply": lambda app, b: app.apply(b.get("plan_id"), b.get("approved"), b.get("no_recording")),
     "/api/v1/restore": lambda app, b: app.restore(b.get("backup_id"), b.get("approved"), b.get("no_recording"), b.get("force")),
-    "/api/v1/assistant": lambda app, b: app.assist(b.get("prompt"), b.get("consent")),
+    "/api/v1/planner": lambda app, b: app.plan_bouquets(b.get("profile"), b.get("ai") is True, b.get("consent")),
     "/api/v1/settings": lambda app, b: app.save_settings(b),
     "/api/v1/openai-models": lambda app, b: app.models(),
     "/api/v1/update-check": lambda app, b: updates.check(),

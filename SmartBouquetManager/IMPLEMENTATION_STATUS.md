@@ -21,7 +21,11 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 | Plan/apply/backup/rollback/recovery | implemented | temporary directories incl. injected failures; not on Enigma2 |
 | Recording guard and reload via OpenWebif | implemented, **unverified** | response format checked against OpenWebif source; local HTTP contract tests; no running OpenWebif |
 | Auth, CSRF, Host/Origin, limits | implemented | HTTP tests; TLS health request checked once manually (not automated); no external security review |
-| OpenAI assistant | implemented, **never called live** | faked transport; request shape from official docs |
+| Bouquet planner without AI | implemented | synthetic acceptance tests (all federal states, AT, CH, eras); tried on one real lamedb; quality of the orders not reviewed by a user |
+| Bouquet planner with OpenAI | implemented, **never called live** | faked transport |
+| Historical/regional knowledge | implemented, **unverified, without sources** | ADR 0013 |
+| Planner: logos, weighting sliders, learning from edits, cost in money, comparison with existing bouquet, several named profiles | not implemented | |
+| Acceptance examples 4, 7, 9, 10, 11, 12 as separate tests; 50-wish evaluation set; live evaluation | not implemented or only partly covered | needs live calls and owner judgement |
 | Update check | implemented (check only) | faked; no release exists |
 | IPK build and static validation | implemented | `ar` format, explicit dependencies; unit tests including defective packages |
 | Install, dependencies, service, SysVinit links, reinstall, upgrade, remove | implemented | OpenATV 8.0.1 duo4k rootfs (build 20261204), ARM32 under QEMU, offline; autostart checked by running the rc links, no real boot |

@@ -9,7 +9,7 @@ DEFAULTS = {
     "catalog": {"channels": [], "rejected": [], "source": None, "diff": None},
     "bouquets": {"revision": 0, "items": []},
     "mappings": {}, "aliases": {}, "overrides": {},
-    "settings": {}, "auth": {}, "usage": {}, "astra": {},
+    "settings": {}, "auth": {}, "profile": {}, "usage": {}, "astra": {},
 }
 
 

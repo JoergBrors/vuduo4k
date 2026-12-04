@@ -22,6 +22,9 @@ Open http://127.0.0.1:8090. Work on a copy; never commit receiver data.
 
 The previous commands still work: `python3 app.py --directory DIR` and `python3 astra.py sender.xlsx --lamedb FILE [--fta-hd --german --bouquet]`.
 
+## Bouquet planner
+Tab "Bouquets": describe how you watch TV (region, decade, HD+, fixed positions) and get an ordered preview with reasons. Works without AI; with OpenAI the wish may be free text. Selection and validity are decided locally ([ADR 0012](docs/adr/0012-ai-bouquet-planner.md)). Historical orders are recommendations, not verified history.
+
 ## Background scan (experimental)
 Optional package `smartbouquetmanager-scan` plus the tab "Suchlauf". It reads the service table of single transponders on tuners that are free and configured for 19.2E, and only lists what it finds: lamedb stays unchanged. **It has never run on a receiver; uninterrupted TV, recording or streaming is not guaranteed.** The GUI must be restarted once by you after installing it. Details and open risks: [ADR 0011](docs/adr/0011-background-scan.md).
 

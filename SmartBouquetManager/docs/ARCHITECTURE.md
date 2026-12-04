@@ -59,3 +59,17 @@ Only `userbouquet.sbm_*` files and their index lines are managed. No dependency 
 
 ## Development and test environment
 Root `Makefile` for local work and CI, `Emulator/` for the OpenATV ARM32 rootfs, `.devcontainer/` and `.vscode/` for the editor. See [ADR 0008](adr/0008-local-development-environment.md).
+
+## Bouquet planner (ADR 0012)
+```mermaid
+flowchart TD
+  W[Wish and profile] --> C
+  L[(lamedb)] --> C[Candidates: access, quality, region, exclusions]
+  A[(ASTRA metadata)] --> C
+  K[(Local knowledge)] --> C
+  C -->|without AI| O[Era order]
+  C -->|with consent: ids and names| M[OpenAI: ordered ids and reasons]
+  O --> V[Validate ids, fixed positions, maximum]
+  M --> V
+  V --> P[Preview] -->|user adopts, then plan/apply| B[(Bouquets)]
+```

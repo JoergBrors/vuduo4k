@@ -125,10 +125,33 @@
     <button type="button" data-template="public">Öffentlich-rechtlich</button>
     <button type="button" data-template="hdplus">HD+</button>
     <button type="button" data-template="sd">SD</button></p>
-  <h2>Mit KI erstellen</h2>
-  <textarea id="prompt" rows="3" maxlength="2000" aria-label="Anweisung" placeholder="z. B. Alle freien deutschen Nachrichten- und Doku-Sender in HD"></textarea>
-  <p><label><input type="checkbox" id="consent"> Anweisung sowie Genres, Sprachen, Anbieter und Länder an OpenAI übertragen (Kosten in Ihrem API-Konto)</label></p>
-  <p class="bar"><button type="button" id="ask">Mit KI vorschlagen</button><span id="aiState" class="muted"></span></p>
+  <form id="planner" class="card astra">
+    <h2>Intelligenter Bouquet-Assistent</h2>
+    <p class="muted">Historische und regionale Reihenfolgen sind Empfehlungen, keine amtliche Belegung.</p>
+    <label class="field">Persönliche Wünsche
+      <textarea id="wish" rows="3" maxlength="2000" placeholder="z. B. Ich komme aus Bayern und bin mit dem Fernsehprogramm um 2000 aufgewachsen."></textarea></label>
+    <label class="field">Land <select name="country"><option value="DE">Deutschland</option><option value="AT">Österreich</option><option value="CH">Schweiz</option></select></label>
+    <label class="field">Bundesland <select name="state"><option value="">–</option></select></label>
+    <label class="field">Vertrautes Fernsehprogramm <select name="era"><option value="modern">Heute</option><option value="2010">2010er</option><option value="2000">2000er</option><option value="1990">1990er</option><option value="1980">1980er</option><option value="1970">1970er</option></select></label>
+    <label class="field">Welche Sender <select name="scope"><option value="all">Alle</option><option value="main">Nur Hauptprogramme</option><option value="public">Öffentlich-rechtliche</option><option value="free">Ohne verschlüsselte</option></select></label>
+    <label class="field">Bildqualität <select name="quality"><option value="best">UHD vor HD vor SD</option><option value="hd">HD vor UHD vor SD</option><option value="sd">SD bevorzugt</option></select></label>
+    <label><input type="checkbox" name="hdplus"> Ich habe HD+</label><br>
+    <label><input type="checkbox" name="paytv"> Weitere Pay-TV-Berechtigungen vorhanden</label><br>
+    <label><input type="checkbox" name="regional" checked> Mein Regionalprogramm bevorzugen</label><br>
+    <label><input type="checkbox" name="dedupe" checked> Doppelte Sender vermeiden</label>
+    <label class="field">Feste Programmplätze (ein Sender je Zeile) <textarea name="pinned" rows="3"></textarea></label>
+    <label class="field">Favoriten (je Zeile) <textarea name="favourites" rows="2"></textarea></label>
+    <label class="field">Ausschließen (je Zeile) <textarea name="exclude" rows="2"></textarea></label>
+    <label class="field">Interessen (nach vorn) <select name="interests" multiple></select></label>
+    <label class="field">Zusätzliche Themen-Bouquets <select name="themes" multiple></select></label>
+    <label class="field">Höchstzahl Hauptliste (0 = ohne) <input name="max_channels" type="number" min="0" max="1000" value="0"></label>
+    <label class="field">Bestehendes Bouquet <select name="keep_bouquet"><option value="">–</option></select></label>
+    <label class="field">davon erste Plätze behalten <input name="keep_first" type="number" min="0" max="1000" value="0"></label>
+    <p><button type="button" id="planLocal" class="wide">Ohne KI planen</button></p>
+    <p><label><input type="checkbox" id="consent"> Wunsch, Profil und Namen/Eigenschaften meiner Sender an OpenAI übertragen (Kosten in Ihrem API-Konto)</label></p>
+    <p><button type="button" id="planAi" class="wide">Mit KI planen</button></p>
+    <p class="muted">Ohne KI wird der Wunschtext nur auf Region, Jahrzehnt, HD+ und Höchstzahl ausgewertet.</p>
+  </form>
   <h2>Vorschau</h2>
   <pre id="proposal">Noch kein Vorschlag.</pre>
   <p><button type="button" id="adopt" disabled>Als Bouquet übernehmen</button></p>

@@ -55,7 +55,7 @@ const loaders = {
   services: () => loadServices(true),
   scan: async () => { await loadTargets(); await loadScan(); },
   catalog: async () => { await loadAstra(); await loadChannels(); },
-  bouquets: async () => { await loadNames(); await loadTemplates(); renderBouquet(); },
+  bouquets: async () => { await loadNames(); renderBouquet(); await loadTemplates(); await loadPlanner(); },
   apply: async () => { await loadBackups(); await loadSnapshots(); },
   assistant: loadSettings,
   system: async () => {},
@@ -424,6 +424,65 @@ async function startScan(mode, transponders) {
   await loadScan();
   say(r.queued + " Transponder eingereiht.");
 }
+const STATE_NAMES = {BW: "Baden-Württemberg", BY: "Bayern", BE: "Berlin", BB: "Brandenburg", HB: "Bremen", HH: "Hamburg",
+  HE: "Hessen", MV: "Mecklenburg-Vorpommern", NI: "Niedersachsen", NW: "Nordrhein-Westfalen", RP: "Rheinland-Pfalz",
+  SL: "Saarland", SN: "Sachsen", ST: "Sachsen-Anhalt", SH: "Schleswig-Holstein", TH: "Thüringen"};
+const THEME_NAMES = {news: "Nachrichten", documentary: "Dokumentationen", sport: "Sport", movies: "Filme",
+  series: "Serien", kids: "Kinder", music: "Musik"};
+const LINE_FIELDS = ["pinned", "favourites", "exclude"], LIST_FIELDS = ["interests", "themes"];
+let profileLoaded = false;
+
+async function loadPlanner() {
+  if (profileLoaded) return;
+  const f = $("planner").elements;
+  for (const [value, name] of Object.entries(STATE_NAMES)) f.state.append(el("option", name, {value}));
+  for (const field of LIST_FIELDS) {
+    for (const [value, name] of Object.entries(THEME_NAMES)) f[field].append(el("option", name, {value}));
+  }
+  const [profile, bouquets] = [await api("profile"), await api("bouquets")];
+  for (const b of bouquets.items) f.keep_bouquet.append(el("option", b.name, {value: b.id}));
+  for (const [key, value] of Object.entries(profile)) {
+    const field = key === "wish" ? $("wish") : f[key];
+    if (!field) continue;
+    if (field.type === "checkbox") field.checked = value;
+    else if (LIST_FIELDS.includes(key)) for (const option of field.options) option.selected = value.includes(option.value);
+    else field.value = LINE_FIELDS.includes(key) ? value.join("\n") : value;
+  }
+  profileLoaded = true;
+}
+
+function readProfile() {
+  const f = $("planner").elements, profile = {wish: $("wish").value};
+  for (const key of ["country", "state", "era", "scope", "quality", "keep_bouquet"]) profile[key] = f[key].value;
+  for (const key of ["hdplus", "paytv", "regional", "dedupe"]) profile[key] = f[key].checked;
+  for (const key of ["max_channels", "keep_first"]) profile[key] = Number(f[key].value || 0);
+  for (const key of LINE_FIELDS) profile[key] = f[key].value.split("\n").map((v) => v.trim()).filter(Boolean);
+  for (const key of LIST_FIELDS) profile[key] = [...f[key].selectedOptions].map((o) => o.value);
+  return profile;
+}
+
+async function makeProposal(ai) {
+  say(ai ? "KI-Anfrage läuft …" : "Plane …");
+  const r = await api("planner", {profile: readProfile(), ai, consent: $("consent").checked});
+  proposal = r.bouquets;
+  const lines = r.bouquets.map((b) => b.name + " (" + b.items.length + " Sender)\n" + b.items.map((i, n) =>
+    "  " + (n + 1) + ". " + i.name + (i.quality ? " [" + i.quality + "]" : "") + (i.access === "frei" ? "" : " (" + i.access + ")")
+    + " – " + i.reason).join("\n"));
+  if (r.missing.length) lines.push("Fest gewünscht, aber nicht verfügbar: " + r.missing.join(", "));
+  if (r.not_found.length) lines.push("Üblich, aber nicht in Ihrer Senderliste: " + r.not_found.join(", "));
+  if (r.blocked.length) lines.push("Ohne Berechtigung ausgelassen (" + r.blocked.length + "): " + r.blocked.join(", "));
+  if (r.diagnostics.hint) lines.push("Kein Ergebnis: " + r.diagnostics.hint);
+  lines.push(r.diagnostics.local_tv_services + " TV-Sender in lamedb, " + r.diagnostics.candidates + " Kandidaten");
+  if (r.ai) {
+    if (r.ai.notes) lines.push("Hinweis der KI: " + r.ai.notes);
+    lines.push("Modell " + r.ai.model + ", Tokens " + (r.ai.tokens.input_tokens ?? "?") + " Eingabe / "
+      + (r.ai.tokens.output_tokens ?? "?") + " Ausgabe, verworfene Kennungen: " + r.ai.rejected_ids);
+  }
+  $("proposal").textContent = lines.join("\n\n");
+  $("adopt").disabled = !proposal.length;
+  say("Vorschlag prüfen und gegebenenfalls übernehmen.");
+}
+
 async function loadTemplates() {
   const [t, s] = [await api("templates"), await api("settings")];
   if ($("state").options.length === 1) {
@@ -455,7 +514,8 @@ function showProposal(items, definitions) {
   proposal = items;
   if (definitions) $("rules").value = JSON.stringify(definitions, null, 2);
   $("proposal").textContent = items.map((b) => b.name + " (" + b.kind + "): " + b.refs.length + " Sender\n  "
-    + (b.refs.slice(0, 60).map((r) => names[r] || r).join(", ") || "keine passenden Sender in Ihrer Liste")).join("\n") || "Kein Vorschlag.";
+    + (b.refs.slice(0, 60).map((r) => names[r] || r).join(", ") || "keine passenden Sender in Ihrer Liste. Treffer ohne je ein Kriterium: "
+      + Object.entries(b.diagnosis || {}).map(([key, count]) => key + " " + count).join(", "))).join("\n") || "Kein Vorschlag.";
   $("adopt").disabled = !items.some((b) => b.refs.length);
 }
 
@@ -533,12 +593,8 @@ $("doApply").onclick = run(async () => {
   await loadBackups();
   say("Übernommen, Backup " + r.backup + (r.reloaded ? ". Senderlisten neu geladen." : ". Bitte Senderlisten am Receiver neu laden."));
 });
-$("ask").onclick = run(async () => {
-  say("Anfrage läuft …");
-  const r = await api("assistant", {prompt: $("prompt").value, consent: $("consent").checked});
-  showProposal(r.proposal, r.rules);
-  say("Vorschlag prüfen und gegebenenfalls übernehmen.");
-});
+$("planLocal").onclick = run(() => makeProposal(false));
+$("planAi").onclick = run(() => makeProposal(true));
 $("settings").onsubmit = run(async () => {
   const f = $("settings").elements;
   await api("settings", {openai_model: f.openai_model.value, openai_daily_limit: Number(f.openai_daily_limit.value),

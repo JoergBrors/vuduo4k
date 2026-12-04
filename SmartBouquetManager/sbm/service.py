@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Dict, Optional
 
-from . import __version__, assistant, astra, astra_source, rules, scan, templates
+from . import __version__, assistant, astra, astra_source, planner, rules, scan, templates
 from .apply import Applier, Conflict
 from .enigma2 import check_title, parse_lamedb, render_bouquet
 from .fsutil import atomic_write, refuse_symlink
@@ -374,12 +374,38 @@ class App:
     def api_key(self) -> str:
         return os.environ.get("OPENAI_API_KEY", "") or self.store.secret("openai.key")
 
-    def assist(self, prompt: str, consent: bool) -> dict:
-        if consent is not True:
-            raise ValueError("Einwilligung zur Übertragung an OpenAI fehlt")
+    def profile(self) -> dict:
+        try:
+            return planner.clean_profile(self.store.load("profile"))
+        except ValueError:
+            return planner.default_profile()
+
+    def plan_bouquets(self, raw, use_ai: bool, consent: bool) -> dict:
+        profile = planner.clean_profile(raw)
+        self.store.save("profile", profile)
+        wish = profile["wish"].strip()
+        if use_ai:
+            if consent is not True:
+                raise ValueError("Einwilligung zur Übertragung an OpenAI fehlt")
+        elif wish:
+            profile = planner.from_text(wish, profile)
         rows = self.rows()
-        definitions = assistant.run(self.store, prompt, rows, self.api_key())
-        return {"rules": definitions, "proposal": rules.generate(rows, definitions) if definitions else []}
+        kept = []
+        if profile["keep_bouquet"] and profile["keep_first"]:
+            names = {r["ref"]: r["name"] for r in rows}
+            bouquet = next((b for b in self.store.load("bouquets")["items"] if b["id"] == profile["keep_bouquet"]), None)
+            if not bouquet:
+                raise ValueError("Zu erhaltendes Bouquet nicht gefunden")
+            kept = [(ref, names.get(ref, ref)) for ref in bouquet["refs"][: profile["keep_first"]]]
+        pool, blocked = planner.candidates(rows, profile)
+        if not use_ai:
+            return planner.finish(planner.local_plan(pool, profile), rows, pool, blocked, profile, kept, "local")
+        # most relevant first, so that the cap never cuts the main programmes
+        ranked = [entry for entry, _ in planner.local_plan(pool, dict(profile, scope="all", themes=[]))[0]["items"]]
+        prompt = wish or "Erstelle eine Senderliste passend zu meinem Profil."
+        answer = assistant.run(self.store, prompt, ranked, profile, self.api_key())
+        result = planner.finish(answer.pop("plan"), rows, pool, blocked, profile, kept, "ai")
+        return dict(result, ai=answer)
 
     def diagnostics(self) -> dict:
         usage = shutil.disk_usage(str(self.store.directory))

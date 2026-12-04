@@ -26,7 +26,7 @@ ACCESS = ("any", "fta", "encrypted", "unknown")
 
 
 def is_public(name: str, provider: str) -> bool:
-    words = (name or "").casefold().split()
+    words = (name or "").casefold().replace("-", " ").split()
     first = norm(words[0]) if words else ""
     key = norm(name)
     for prefix in PUBLIC_PREFIXES:
@@ -158,6 +158,12 @@ def sort_rows(rows: List[dict], keys: List[str]) -> List[dict]:
     return sorted(rows, key=lambda r: tuple(getters[k](r) for k in keys) + (norm(r["name"]), r["ref"]))
 
 
+def diagnose(rows: List[dict], f: dict) -> Dict[str, int]:
+    """For an empty result: how many services would match without each single criterion."""
+    return {key: sum(matches_filter(r, {k: v for k, v in f.items() if k != key}) for r in rows)
+            for key in f if key != "kind"}
+
+
 def generate(rows: List[dict], rules: List[dict]) -> List[dict]:
     """Turn rules [{name, kind, filter, sort}] into bouquet proposals."""
     if not isinstance(rules, list) or not 0 < len(rules) <= 30:
@@ -169,8 +175,10 @@ def generate(rows: List[dict], rules: List[dict]) -> List[dict]:
             raise ValueError("Ungültige Bouquetart")
         f = clean_filter(dict(rule.get("filter") or {}, kind=kind))
         selected = sort_rows([r for r in rows if matches_filter(r, f)], rule.get("sort") or [])
-        result.append({"name": check_title(rule.get("name", "")), "kind": kind,
-                       "refs": [r["ref"] for r in selected]})
+        entry = {"name": check_title(rule.get("name", "")), "kind": kind, "refs": [r["ref"] for r in selected]}
+        if not selected:
+            entry["diagnosis"] = diagnose(rows, f)
+        result.append(entry)
     return result
 
 

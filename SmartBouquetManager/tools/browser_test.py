@@ -72,6 +72,9 @@ def scenario(page, url: str, root: Path) -> None:
     tab("bouquets")
     page.click('[data-template="public"]')
     until(lambda: "Öffentlich-rechtlich" in page.inner_text("#proposal"))
+    page.select_option('#planner [name="era"]', "2000")
+    page.click("#planLocal")
+    until(lambda: "Hauptprogramme" in page.inner_text("#proposal"))
     tab("apply")
     page.click("#snapshot")
     until(lambda: page.locator("#snapshots li").count() == 1)
@@ -81,6 +84,7 @@ def scenario(page, url: str, root: Path) -> None:
     page.click("#entries li:nth-child(2)")
     page.keyboard.press("Alt+ArrowUp")
     assert "Zwei" in first(), first()
+    page.eval_on_selector("#entries", "list => list.scrollIntoView({block: 'center'})")  # both ends visible
     page.drag_and_drop("#entries li:nth-child(1)", "#entries li:nth-child(2)")
     assert "Eins" in first(), first()
     page.click("#save")

@@ -17,7 +17,7 @@ from .web import create_server
 
 # Importing the application itself proves that its whole import closure exists.
 MODULES = ("sbm.web", "sbm.service", "sbm.astra_source", "sbm.templates",
-           "sbm.snapshots", "sbm.scan", "sbm.assistant", "sbm.updates", "getpass",
+           "sbm.snapshots", "sbm.scan", "sbm.planner", "sbm.knowledge", "sbm.assistant", "sbm.updates", "getpass",
            "encodings.idna", "json", "zipfile", "zlib", "xml.etree.ElementTree", "html.parser", "http.server", "ssl",
            "hashlib", "fcntl", "difflib", "urllib.request", "getpass", "secrets")
 

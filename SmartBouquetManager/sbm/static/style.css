@@ -60,3 +60,5 @@ select{-webkit-appearance:none;appearance:none;padding-right:2.4rem!important;ba
   background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%)!important;
   background-position:calc(100% - 1.25rem) 52%,calc(100% - .9rem) 52%!important;background-size:.36rem .36rem!important}
 progress{width:100%}
+#proposal{white-space:pre-wrap}
+select[multiple]{min-height:7em}

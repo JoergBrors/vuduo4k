@@ -122,7 +122,11 @@ class EndToEndTests(ServerCase):
         self.assertEqual(self.post("/api/v1/settings", {"openai_model": "m", "openai_daily_limit": 2})[0], 200)
         self.assertEqual(self.post("/api/v1/settings", {"openai_daily_limit": 10**6})[0], 400)
         self.assertEqual(self.post("/api/v1/settings", {"openai_key": "x"})[0], 400)
-        self.assertEqual(self.post("/api/v1/assistant", {"prompt": "x"})[0], 400)
+        self.assertEqual(self.post("/api/v1/planner", {"profile": {}, "ai": True})[0], 400)
+        status, result = self.post("/api/v1/planner", {"profile": {"era": "2000", "scope": "all"}})
+        self.assertEqual((status, result["source"]), (200, "local"))
+        self.assertTrue(result["bouquets"][0]["refs"])
+        self.assertEqual(self.call("GET", "/api/v1/profile")[1]["era"], "2000")
         self.assertIn("python", self.call("GET", "/api/v1/diagnostics")[1])
 
 
