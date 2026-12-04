@@ -61,4 +61,6 @@ select{-webkit-appearance:none;appearance:none;padding-right:2.4rem!important;ba
   background-position:calc(100% - 1.25rem) 52%,calc(100% - .9rem) 52%!important;background-size:.36rem .36rem!important}
 progress{width:100%}
 #proposal{white-space:pre-wrap}
+#proposal pre{white-space:pre-wrap}
+summary{cursor:pointer;padding:.5rem 0;font-weight:600}
 select[multiple]{min-height:7em}

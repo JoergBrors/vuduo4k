@@ -42,6 +42,9 @@ def scenario(page, url: str, root: Path) -> None:
     def first():
         return page.inner_text("#entries li:nth-child(1)")
 
+    page.add_init_script("""window.uiErrors = []; addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+        const m = document.getElementById('message'); if (m.className === 'error') window.uiErrors.push(m.textContent);
+    }).observe(document.getElementById('message'), {attributes: true, childList: true}));""")
     page.goto(url)
     page.wait_for_selector("#status dd")
     tab("catalog")
@@ -79,6 +82,10 @@ def scenario(page, url: str, root: Path) -> None:
     page.click("#snapshot")
     until(lambda: page.locator("#snapshots li").count() == 1)
     tab("bouquets")
+    page.wait_for_selector("#entries li", state="attached")
+    assert not page.is_visible("#entries"), "channel list must start collapsed"
+    assert page.locator('#planner [name="state"] option').count() == 17
+    page.click("#entriesTitle")
     page.wait_for_selector("#entries li")
     assert "Eins" in first()
     page.click("#entries li:nth-child(2)")
@@ -109,6 +116,7 @@ def scenario(page, url: str, root: Path) -> None:
     tab("system")
     page.click("#diagnose")
     until(lambda: len(page.inner_text("#diagnostics")) > 5)
+    assert page.evaluate("window.uiErrors") == [], page.evaluate("window.uiErrors")
 
 
 def run(playwright, engine: str, root: Path) -> bool:

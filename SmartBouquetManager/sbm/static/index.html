@@ -117,8 +117,10 @@
   <p class="bar"><label><input type="checkbox" id="multi"> Mehrfachauswahl</label><button id="up">▲</button><button id="down">▼</button><button id="drop">Auswahl entfernen</button>
     <button id="sortName">Nach Name sortieren</button><button id="download">Exportieren</button>
     <button id="save">Speichern</button><span id="dirty"></span></p>
-  <p>Mehrfachauswahl mit Klick, Umschalt, Strg/⌘. Verschieben per Drag &amp; Drop oder Alt+Pfeiltasten. Entf entfernt.</p>
-  <ul id="entries" role="listbox" aria-multiselectable="true" aria-label="Sender im Bouquet"></ul>
+  <details id="entriesBox"><summary id="entriesTitle">Sender im Bouquet</summary>
+    <p>Mehrfachauswahl mit Klick, Umschalt, Strg/⌘. Verschieben per Drag &amp; Drop oder Alt+Pfeiltasten. Entf entfernt.</p>
+    <ul id="entries" role="listbox" aria-multiselectable="true" aria-label="Sender im Bouquet"></ul>
+  </details>
   <h2>Vorlagen</h2>
   <p class="bar"><select id="state" aria-label="Bundesland"><option value="">Bundesland wählen</option></select>
     <button type="button" data-template="bundesland">Bundesland</button>
@@ -153,7 +155,7 @@
     <p class="muted">Ohne KI wird der Wunschtext nur auf Region, Jahrzehnt, HD+ und Höchstzahl ausgewertet.</p>
   </form>
   <h2>Vorschau</h2>
-  <pre id="proposal">Noch kein Vorschlag.</pre>
+  <div id="proposal">Noch kein Vorschlag.</div>
   <p><button type="button" id="adopt" disabled>Als Bouquet übernehmen</button></p>
   <details><summary>Intelligente Regeln (JSON)</summary>
     <textarea id="rules" rows="12" aria-label="Regeln"></textarea>

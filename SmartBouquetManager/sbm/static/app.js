@@ -175,6 +175,7 @@ async function save() {
 function renderBouquet(focus) {
   const bouquet = current();
   const refs = bouquet ? bouquet.refs : [];
+  $("entriesTitle").textContent = "Sender im Bouquet (" + refs.length + ")";
   $("entries").replaceChildren(...refs.map((ref, index) => {
     const li = el("li", (index + 1) + ". " + (names[ref] || "Nicht mehr vorhanden: " + ref), {tabIndex: 0, draggable: true});
     li.setAttribute("role", "option");
@@ -465,9 +466,10 @@ async function makeProposal(ai) {
   say(ai ? "KI-Anfrage läuft …" : "Plane …");
   const r = await api("planner", {profile: readProfile(), ai, consent: $("consent").checked});
   proposal = r.bouquets;
-  const lines = r.bouquets.map((b) => b.name + " (" + b.items.length + " Sender)\n" + b.items.map((i, n) =>
-    "  " + (n + 1) + ". " + i.name + (i.quality ? " [" + i.quality + "]" : "") + (i.access === "frei" ? "" : " (" + i.access + ")")
-    + " – " + i.reason).join("\n"));
+  const groups = r.bouquets.map((b) => ({title: b.name + " (" + b.items.length + " Sender)", text: b.items.map((i, n) =>
+    (n + 1) + ". " + i.name + (i.quality ? " [" + i.quality + "]" : "") + (i.access === "frei" ? "" : " (" + i.access + ")")
+    + " – " + i.reason).join("\n")}));
+  const lines = [];
   if (r.missing.length) lines.push("Fest gewünscht, aber nicht verfügbar: " + r.missing.join(", "));
   if (r.not_found.length) lines.push("Üblich, aber nicht in Ihrer Senderliste: " + r.not_found.join(", "));
   if (r.blocked.length) lines.push("Ohne Berechtigung ausgelassen (" + r.blocked.length + "): " + r.blocked.join(", "));
@@ -478,19 +480,16 @@ async function makeProposal(ai) {
     lines.push("Modell " + r.ai.model + ", Tokens " + (r.ai.tokens.input_tokens ?? "?") + " Eingabe / "
       + (r.ai.tokens.output_tokens ?? "?") + " Ausgabe, verworfene Kennungen: " + r.ai.rejected_ids);
   }
-  $("proposal").textContent = lines.join("\n\n");
+  showGroups(groups, lines.join("\n\n"));
   $("adopt").disabled = !proposal.length;
   say("Vorschlag prüfen und gegebenenfalls übernehmen.");
 }
 
 async function loadTemplates() {
-  const [t, s] = [await api("templates"), await api("settings")];
+  const t = await api("templates");
   if ($("state").options.length === 1) {
     $("state").append(...Object.entries(t.states).map(([code, name]) => el("option", name, {value: code})));
   }
-  const ready = s.openai_key_present && s.openai_model;
-  $("ask").disabled = !ready;
-  $("aiState").textContent = ready ? "Modell: " + s.openai_model : "Zuerst im Reiter „Assistent“ Schlüssel und Modell speichern.";
 }
 async function loadSnapshots() {
   const data = await api("snapshots");
@@ -510,12 +509,19 @@ function download(filename, content) {
   link.click();
   URL.revokeObjectURL(link.href);
 }
+function showGroups(groups, note) {
+  $("proposal").replaceChildren(...groups.map((g) => {
+    const box = el("details");
+    box.append(el("summary", g.title), el("pre", g.text));
+    return box;
+  }), el("p", note));
+}
 function showProposal(items, definitions) {
   proposal = items;
   if (definitions) $("rules").value = JSON.stringify(definitions, null, 2);
-  $("proposal").textContent = items.map((b) => b.name + " (" + b.kind + "): " + b.refs.length + " Sender\n  "
-    + (b.refs.slice(0, 60).map((r) => names[r] || r).join(", ") || "keine passenden Sender in Ihrer Liste. Treffer ohne je ein Kriterium: "
-      + Object.entries(b.diagnosis || {}).map(([key, count]) => key + " " + count).join(", "))).join("\n") || "Kein Vorschlag.";
+  showGroups(items.map((b) => ({title: b.name + " (" + b.kind + "): " + b.refs.length + " Sender",
+    text: b.refs.map((r, n) => (n + 1) + ". " + (names[r] || r)).join("\n") || "Keine passenden Sender. Treffer ohne je ein Kriterium: "
+      + Object.entries(b.diagnosis || {}).map(([key, count]) => key + " " + count).join(", ")})), items.length ? "" : "Kein Vorschlag.");
   $("adopt").disabled = !items.some((b) => b.refs.length);
 }
 
@@ -634,7 +640,8 @@ for (const [id, command] of [["scanPause", "pause"], ["scanResume", "resume"], [
   $(id).onclick = run(async () => { await api("scan/command", {command}); await loadScan(); });
 }
 $("scanAuto").onchange = run(() => api("settings", {scan_auto: $("scanAuto").checked}));
-setInterval(() => { if ($("scan").classList.contains("active") && !document.hidden) run(loadScan)(); }, 3000);
+// not through run(): a background refresh must not wipe the message line
+setInterval(() => { if ($("scan").classList.contains("active") && !document.hidden) loadScan().catch((e) => say(e.message, true)); }, 3000);
 $("diagnose").onclick = run(async () => { $("diagnostics").textContent = JSON.stringify(await api("diagnostics"), null, 2); });
 $("update").onclick = run(async () => {
   const r = await api("update-check", {});
