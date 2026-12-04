@@ -1,0 +1,4 @@
+#!/bin/sh
+[ -n "$D" ] && exit 0
+rm -rf /usr/lib/enigma2/python/Plugins/Extensions/SmartBouquetScan
+exit 0

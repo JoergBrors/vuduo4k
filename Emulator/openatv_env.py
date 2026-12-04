@@ -115,10 +115,11 @@ def arm_test() -> int:
     """Run the standard-library test suite on the image's own Python (ARM32)."""
     # test_packaging and test_hil exercise host tooling, not the receiver runtime.
     modules = ["tests." + name for name in ("test_app", "test_astra", "test_matching_rules", "test_apply",
-                                            "test_web", "test_misc", "test_receiver_contract")]
+                                            "test_web", "test_misc", "test_receiver_contract", "test_astra_source",
+                                            "test_templates_snapshots", "test_scan")]
     command = ["docker", "run", "--rm", "--network", "none", "--platform", lock()["platform"],
                "-e", "PYTHONDONTWRITEBYTECODE=1"]
-    for name in ("sbm", "tests", "app.py", "astra.py"):  # never the repository root
+    for name in ("sbm", "tests", "enigma2plugin", "app.py", "astra.py"):  # never the repository root
         command += ["-v", f"{APP / name}:/app/{name}:ro"]
     command += ["-w", "/app", import_image(), "python3", "-m", "unittest", *modules]
     return subprocess.run(command, timeout=1200).returncode

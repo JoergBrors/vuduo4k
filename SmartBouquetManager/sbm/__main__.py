@@ -5,6 +5,7 @@ import importlib
 import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 from . import __version__, auth
@@ -15,7 +16,8 @@ from .store import Store
 from .web import create_server
 
 # Importing the application itself proves that its whole import closure exists.
-MODULES = ("sbm.web", "sbm.service", "sbm.assistant", "sbm.updates", "getpass",
+MODULES = ("sbm.web", "sbm.service", "sbm.astra_source", "sbm.templates",
+           "sbm.snapshots", "sbm.scan", "sbm.assistant", "sbm.updates", "getpass",
            "encodings.idna", "json", "zipfile", "zlib", "xml.etree.ElementTree", "html.parser", "http.server", "ssl",
            "hashlib", "fcntl", "difflib", "urllib.request", "getpass", "secrets")
 
@@ -37,9 +39,23 @@ def default_data() -> Path:
     return Path.home() / ".smartbouquetmanager"
 
 
+def schedule(app, stop: threading.Event, first: float = 60, every: float = 900) -> None:
+    """Background loop of the service: refresh the ASTRA list when the chosen interval is due."""
+    wait = first
+    while not stop.wait(wait):
+        wait = every
+        try:
+            result = app.refresh_if_due()
+            if result:
+                print("ASTRA-Aktualisierung: " + result["result"], flush=True)
+        except Exception as error:  # the scheduler must survive any failed attempt
+            print(f"ASTRA-Aktualisierung fehlgeschlagen: {error}", file=sys.stderr, flush=True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="smartbouquetmanager")
-    parser.add_argument("command", nargs="?", default="serve", choices=("serve", "set-password", "check", "import"))
+    parser.add_argument("command", nargs="?", default="serve", choices=("serve", "set-password", "check", "import",
+                                                                  "astra-update"))
     parser.add_argument("file", nargs="?", type=Path)
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--directory", type=Path, default=Path("/etc/enigma2"))
@@ -70,9 +86,13 @@ def main(argv=None) -> int:
                 raise ValueError("XLSX-Datei angeben")
             print(json.dumps(app.import_xlsx(args.file.read_bytes(), True), ensure_ascii=False, indent=2))
             return 0
+        if args.command == "astra-update":
+            print(json.dumps(app.refresh_astra(), ensure_ascii=False, indent=2))
+            return 0
         server = create_server(app, args.bind, args.port, args.host_name, args.certfile, args.keyfile,
                                args.allow_plaintext_lan)
         print(f"Smart Bouquet Manager {__version__} auf {args.bind}:{args.port}", flush=True)
+        threading.Thread(target=schedule, args=(app, threading.Event()), daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

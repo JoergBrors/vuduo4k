@@ -13,15 +13,18 @@ import time
 from pathlib import Path
 from typing import Dict, Optional
 
-from . import __version__, assistant, astra, rules
+from . import __version__, assistant, astra, astra_source, rules, scan, templates
 from .apply import Applier, Conflict
 from .enigma2 import check_title, parse_lamedb, render_bouquet
+from .fsutil import atomic_write, refuse_symlink
 from .matching import Matcher
 from .receiver import Receiver
+from .snapshots import Snapshots
 from .store import Store
 
 SETTING_TYPES: Dict[str, type] = {"openai_model": str, "openai_daily_limit": int, "openai_max_output_tokens": int,
-                 "openai_timeout": int}
+                 "openai_timeout": int, "astra_consent": bool, "astra_interval": str,
+                "scan_auto": bool}
 LIMITS: Dict[str, tuple] = {"openai_daily_limit": (0, 100), "openai_max_output_tokens": (256, 32000), "openai_timeout": (5, 180)}
 OVERRIDE_KEYS = ("countries", "markets", "languages", "tags", "genre", "quality", "public", "hdplus")
 
@@ -31,9 +34,14 @@ class App:
         self.enigma_dir = Path(enigma_dir)
         self.store = Store(data_dir)
         self.applier = Applier(self.enigma_dir, data_dir)
+        self.snapshots = Snapshots(self.enigma_dir, data_dir)
         self.receiver = receiver or Receiver(None)
         self.lock = threading.RLock()
         self._cache = None
+        self._refreshing = threading.Lock()
+        self.astra_fetch = astra_source.download
+        self.scanner = scan.Control(data_dir)
+        self.satellites = Path(os.environ.get("SBM_SATELLITES", "/etc/tuxbox/satellites.xml"))
         self.recovered = self.applier.recover()
 
     def database(self):
@@ -70,7 +78,7 @@ class App:
             result["error"] = str(error) if isinstance(error, ValueError) else "lamedb nicht lesbar"
         return result
 
-    def import_xlsx(self, data: bytes, commit: bool) -> dict:
+    def import_xlsx(self, data: bytes, commit: bool, provenance: Optional[dict] = None) -> dict:
         is_json = data.lstrip(b"\xef\xbb\xbf \r\n\t")[:1] in (b"[", b"{")
         channels, rejected = astra.catalog_json(data) if is_json else astra.catalog(astra.read_xlsx(data))
         if not channels:
@@ -85,12 +93,74 @@ class App:
                         channel[key] = known[channel["id"]][key]
             changes = astra.diff(old["channels"], channels)
             source = {"type": "json" if is_json else "xlsx", "sha256": hashlib.sha256(data).hexdigest(), "schema": astra.SCHEMA,
-                      "imported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+                      "imported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "origin": "manual"}
+            source.update(provenance or {})
             if commit:
                 self.store.save("catalog", {"channels": channels, "rejected": rejected[:500],
                                             "source": source, "diff": changes})
         return {"committed": commit, "channels": len(channels), "rejected": rejected[:100],
                 "rejected_total": len(rejected), "diff": changes}
+
+    def astra_status(self) -> dict:
+        settings = self.store.load("settings")
+        state = self.store.load("astra")
+        interval = settings.get("astra_interval", "off")
+        consent = settings.get("astra_consent") is True
+        due = astra_source.next_due(state, interval) if consent else float("inf")
+        return {"consent": consent, "interval": interval, "running": self._refreshing.locked(),
+                "next_due": None if due == float("inf") else int(max(due, time.time())),
+                "state": state, "source": self.store.load("catalog")["source"], "terms": astra_source.TERMS_URL}
+
+    def refresh_astra(self) -> dict:
+        """Download, verify and import the list. Any failure keeps the previous catalogue."""
+        if self.store.load("settings").get("astra_consent") is not True:
+            raise ValueError("Automatischer Abruf ist nicht aktiviert (Nutzungsbedingungen bestätigen)")
+        if not self._refreshing.acquire(blocking=False):
+            raise Conflict("Eine Aktualisierung läuft bereits")
+        try:
+            now = time.time()
+            state = dict(self.store.load("astra"), last_attempt=int(now))
+            try:
+                result = self._refresh(now)
+            except (OSError, ValueError) as error:
+                message = str(error) if isinstance(error, ValueError) else "Speichern fehlgeschlagen"
+                self.store.save("astra", dict(state, result="error", error=message,
+                                              failures=state.get("failures", 0) + 1))
+                raise ValueError(message) from None
+            self.store.save("astra", dict(state, result=result["result"], error=None, failures=0,
+                                          last_success=int(now), sha256=result["sha256"]))
+            return result
+        finally:
+            self._refreshing.release()
+
+    def _refresh(self, now: float) -> dict:
+        body, provenance = self.astra_fetch()
+        sha256 = hashlib.sha256(body).hexdigest()
+        old = self.store.load("catalog")
+        # The response contains rendered HTML, so also compare the parsed channels.
+        unchanged = sha256 == self.store.load("astra").get("sha256") or sha256 == (old["source"] or {}).get("sha256")
+        preview = self.import_xlsx(body, False)
+        if old["channels"] and preview["channels"] * 2 < len(old["channels"]):
+            raise ValueError(f"Nur {preview['channels']} statt bisher {len(old['channels'])} Sender; "
+                             "Liste nicht übernommen (bei Bedarf manuell importieren)")
+        changes = preview["diff"]
+        if old["channels"] and (unchanged or not any(changes.values())) and preview["channels"] == len(old["channels"]):
+            return {"result": "unchanged", "sha256": sha256, "channels": len(old["channels"])}
+        name = astra_source.archive(self.store.directory / "astra-archive", body, sha256, now)
+        retrieved = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+        done = self.import_xlsx(body, True, dict(provenance, origin="download", retrieved=retrieved, file=name))
+        if self.store.load("settings").get("scan_auto") is True:
+            try:
+                self.scan_start("missing")
+            except (OSError, ValueError):
+                pass  # nothing missing, or no satellites.xml
+        return {"result": "updated", "sha256": sha256, "channels": done["channels"], "diff": done["diff"]}
+
+    def refresh_if_due(self) -> Optional[dict]:
+        status = self.astra_status()
+        if status["next_due"] is None or status["next_due"] > time.time():
+            return None
+        return self.refresh_astra()
 
     def import_detail(self, page: str) -> dict:
         detail = astra.parse_detail(page)
@@ -159,6 +229,60 @@ class App:
     def generate(self, definitions: list) -> list:
         return rules.generate(self.rows(), definitions)
 
+    def template(self, name: str, state: str) -> list:
+        return [templates.build(self.rows(), name, state)]
+
+    def create_snapshot(self) -> dict:
+        with self.lock, self.applier.lock():
+            return self.snapshots.create()
+
+    def restore_snapshot(self, ident: str, approved: bool, no_recording_confirmed: bool) -> dict:
+        if approved is not True:
+            raise ValueError("Ausdrückliche Freigabe fehlt")
+        self._guard_recording(no_recording_confirmed)
+        with self.lock, self.applier.lock():
+            before = self.snapshots.restore(ident)
+            self._cache = None
+        return {"restored": ident, "previous": before, "reloaded": self.receiver.reload_bouquets()}
+
+    def scan_targets(self) -> list:
+        try:
+            transponders = scan.satellite_transponders(self.satellites)
+        except (OSError, SyntaxError):
+            raise ValueError("satellites.xml fehlt oder ist unlesbar") from None
+        return scan.targets(transponders, self.store.load("catalog")["channels"], self.matches(),
+                            self.database().services.values())
+
+    def scan_start(self, mode: str, keys=None) -> dict:
+        """mode: missing (new or incomplete transponders), all, or selected."""
+        available = self.scan_targets()
+        if mode == "missing":
+            chosen = [t for t in available if t["reason"]]
+        elif mode == "all":
+            chosen = available
+        elif mode == "selected" and isinstance(keys, list):
+            chosen = [t for t in available if t["key"] in keys]
+        else:
+            raise ValueError("Unbekannte Auswahl")
+        if not chosen:
+            raise ValueError("Kein passender Transponder")
+        self.scanner.write("run", [t["params"] for t in chosen])
+        return {"queued": len(chosen)}
+
+    def scan_command(self, command: str) -> dict:
+        self.scanner.write("run" if command == "resume" else command)
+        return {"command": command}
+
+    def scan_status(self) -> dict:
+        status = self.scanner.status()
+        found = status.pop("services", [])
+        try:
+            reviewed = scan.review(found, self.database().services.values(), self.store.load("catalog")["channels"])
+        except (OSError, ValueError, KeyError, TypeError):
+            reviewed = []
+        return dict(status, command=self.scanner.control().get("command"), results=reviewed,
+                    auto=self.store.load("settings").get("scan_auto") is True)
+
     def export(self, bouquet_id: str):
         for item in self.store.load("bouquets")["items"]:
             if item["id"] == bouquet_id:
@@ -212,7 +336,24 @@ class App:
             configured = bool(self.api_key())
         except ValueError:
             configured = False
-        return dict(self.store.load("settings"), openai_key_present=configured)
+        return dict(self.store.load("settings"), openai_key_present=configured,
+                    openai_key_from_environment=bool(os.environ.get("OPENAI_API_KEY")))
+
+    def set_api_key(self, key) -> dict:
+        """Write-only: the key is stored with mode 600 and never returned. Empty deletes it."""
+        if not isinstance(key, str) or (key and not re.fullmatch(r"[!-~]{20,300}", key)):
+            raise ValueError("Ungültiger API-Schlüssel")
+        path = self.store.directory / "openai.key"
+        with self.lock:
+            if key:
+                atomic_write(path, key.encode("ascii"), 0o600)
+            elif path.exists():
+                refuse_symlink(path)
+                path.unlink()
+        return self.settings()
+
+    def models(self) -> dict:
+        return {"items": assistant.list_models(self.api_key())}
 
     def save_settings(self, values: dict) -> dict:
         if not isinstance(values, dict) or set(values) - set(SETTING_TYPES):
@@ -224,6 +365,8 @@ class App:
                 raise ValueError("Außerhalb des Bereichs: " + key)
             if key == "openai_model" and len(str(value)) > 100:
                 raise ValueError("Modellname zu lang")
+            if key == "astra_interval" and value not in astra_source.INTERVALS:
+                raise ValueError("Unbekanntes Intervall")
         with self.lock:
             self.store.save("settings", dict(self.store.load("settings"), **values))
         return self.settings()

@@ -69,3 +69,16 @@ class TargetScriptTests(unittest.TestCase):
             members = validate_ipk.ar_members(build.build(Path(temp), "9.9").read_bytes())
         control = validate_ipk.tar_members(members["control.tar.gz"])["control"][1].decode()
         self.assertEqual(validate_ipk.control_fields(control)["Version"], "9.9")
+
+
+class ScanPackageTests(unittest.TestCase):
+    def test_contains_only_the_plugin(self):
+        with tempfile.TemporaryDirectory() as temp:
+            members = validate_ipk.ar_members(build.build_scan(Path(temp)).read_bytes())
+        files = validate_ipk.tar_members(members["data.tar.gz"])
+        self.assertEqual(sorted(Path(n).name for n in files), ["__init__.py", "engine.py", "plugin.py"])
+        self.assertTrue(all(n.startswith(build.SCAN_PATH) for n in files))
+        scripts = validate_ipk.tar_members(members["control.tar.gz"])
+        for name, (_, content) in scripts.items():
+            if name != "control":
+                self.assertNotRegex(content.decode(), r"init [346]|killall|restart enigma2")

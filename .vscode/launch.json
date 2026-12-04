@@ -54,8 +54,79 @@
       "request": "launch",
       "console": "integratedTerminal",
       "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: Tests nach Name (-k)",
+      "module": "pytest",
+      "args": [
+        "-q",
+        "-k",
+        "${input:testName}"
+      ]
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: alle Tests",
+      "module": "pytest",
+      "args": [
+        "-q"
+      ]
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: Datenprüfung",
+      "program": "${workspaceFolder}/tools/devenv.py",
+      "args": [
+        "data-check"
+      ]
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: IPK bauen",
+      "program": "${workspaceFolder}/SmartBouquetManager/packaging/build.py"
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: IPK prüfen",
+      "program": "${workspaceFolder}/SmartBouquetManager/packaging/validate_ipk.py"
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
       "name": "SBM: Browsertest (Playwright)",
       "program": "${workspaceFolder}/SmartBouquetManager/tools/browser_test.py"
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "name": "SBM: Test Explorer",
+      "purpose": [
+        "debug-test"
+      ],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "presentation": {
+        "hidden": true
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "testName",
+      "type": "promptString",
+      "description": "pytest -k Ausdruck, z. B. matching"
     }
   ]
 }

@@ -5,7 +5,7 @@ PY ?= $(if $(wildcard $(VENV)/bin/python),$(abspath $(VENV)/bin/python),python3)
 EMU := $(PY) Emulator/openatv_env.py
 HAVE_PLAYWRIGHT = $(PY) -c 'import playwright' 2>/dev/null
 
-.PHONY: help setup run stop status test unit lint privacy browser-test integration-test data-check \
+.PHONY: help astra-live-test debug-prepare setup run stop status test unit lint privacy browser-test integration-test data-check \
         package package-validate package-test arm-test emulator-start emulator-stop emulator-test \
         check check-all clean
 
@@ -27,6 +27,9 @@ status:
 	$(PY) tools/devenv.py status
 data-check:
 	$(PY) tools/devenv.py data-check
+# Used by the VS Code debugger before it starts the server.
+debug-prepare:
+	$(PY) tools/devenv.py prepare $(if $(SYNTHETIC),--synthetic)
 
 lint:
 	cd $(APP) && $(PY) -m ruff check . ../tools ../Emulator && $(PY) -m mypy
@@ -41,6 +44,10 @@ integration-test:
 	cd $(APP) && $(PY) -m pytest -q -m integration
 browser-test:
 	cd $(APP) && $(PY) tools/browser_test.py
+
+# One real request to astra.de; never part of `check` or CI.
+astra-live-test:
+	cd $(APP) && SBM_LIVE_ASTRA=1 $(PY) -m unittest -v tests.live.test_astra_contract
 
 # The IPK needs no package feed and no development dependency.
 package:

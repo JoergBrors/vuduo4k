@@ -72,6 +72,25 @@ def data_entries():
     yield f"usr/bin/{NAME}", 0o755, (files / "launcher").read_bytes()
 
 
+SCAN_NAME = "smartbouquetmanager-scan"
+SCAN_PATH = "usr/lib/enigma2/python/Plugins/Extensions/SmartBouquetScan/"
+
+
+def build_scan(output: Path, version: str = __version__) -> Path:
+    """Optional Enigma2 plugin for the background scan, as its own package."""
+    control = ROOT / "packaging" / "scan"
+    meta = [("control", 0o644, (control / "control").read_text().replace("@VERSION@", version).encode()),
+            ("postinst", 0o755, (control / "postinst").read_bytes()),
+            ("postrm", 0o755, (control / "postrm").read_bytes())]
+    sources = sorted((ROOT / "enigma2plugin" / "SmartBouquetScan").glob("*.py"))
+    data = [(SCAN_PATH + p.name, 0o644, p.read_bytes()) for p in sources]
+    output.mkdir(parents=True, exist_ok=True)
+    target = output / f"{SCAN_NAME}.ipk"
+    target.write_bytes(ar_archive([("debian-binary", b"2.0\n"), ("control.tar.gz", archive(meta)),
+                                   ("data.tar.gz", archive(data))]))
+    return target
+
+
 def build(output: Path, version: str = __version__) -> Path:
     control = ROOT / "packaging" / "control"
     meta = [("control", 0o644, (control / "control").read_text().replace("@VERSION@", version).encode()),
@@ -87,4 +106,6 @@ def build(output: Path, version: str = __version__) -> Path:
 
 
 if __name__ == "__main__":
-    print(build(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist"))
+    destination = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist"
+    print(build(destination))
+    print(build_scan(destination))

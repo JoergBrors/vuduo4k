@@ -183,7 +183,7 @@
     {
       "label": "sbm: prepare",
       "type": "shell",
-      "command": "\"${command:python.interpreterPath}\" tools/devenv.py prepare",
+      "command": "make debug-prepare",
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -192,7 +192,7 @@
     {
       "label": "sbm: prepare synthetic",
       "type": "shell",
-      "command": "\"${command:python.interpreterPath}\" tools/devenv.py prepare --synthetic",
+      "command": "make debug-prepare SYNTHETIC=1",
       "options": {
         "cwd": "${workspaceFolder}"
       },

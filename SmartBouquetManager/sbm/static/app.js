@@ -53,11 +53,12 @@ async function start() {
 const loaders = {
   dashboard: loadStatus,
   services: () => loadServices(true),
-  catalog: loadChannels,
-  bouquets: async () => { await loadNames(); renderBouquet(); },
-  apply: loadBackups,
-  assistant: async () => {},
-  system: loadSettings,
+  scan: async () => { await loadTargets(); await loadScan(); },
+  catalog: async () => { await loadAstra(); await loadChannels(); },
+  bouquets: async () => { await loadNames(); await loadTemplates(); renderBouquet(); },
+  apply: async () => { await loadBackups(); await loadSnapshots(); },
+  assistant: loadSettings,
+  system: async () => {},
 };
 async function openTab(name) {
   for (const section of document.querySelectorAll("section")) section.classList.toggle("active", section.id === name);
@@ -236,12 +237,26 @@ function removeSelected() {
   changed();
 }
 
+const STATUS = {matched: "gefunden", reviewed: "manuell geprüft", ambiguous: "mehrdeutig", unmatched: "nicht gefunden"};
+function statusText(c) {
+  if (c.match.status !== "unmatched") return STATUS[c.match.status];
+  return c.transponder_known ? "nicht gefunden (Transponder vorhanden)" : "Transponder fehlt in der Senderliste – Suchlauf nötig";
+}
 async function loadChannels() {
   const query = new URLSearchParams({text: $("channelText").value, status: $("channelStatus").value, limit: 100});
+  for (const name of ["quality", "access"]) {
+    const boxes = Array.from($("astra").querySelectorAll(`input[name="${name}"]`));
+    const checked = boxes.filter((b) => b.checked);
+    if (checked.length === boxes.length) continue; // everything ticked: no filter
+    for (const box of checked) query.append(name, box.value);
+    if (!checked.length) query.append(name, "");
+  }
   const request = ++channelRequest;
   const data = await api("channels?" + query);
   if (request !== channelRequest) return;
   $("channelCount").textContent = data.items.length + " von " + data.total + " angezeigt";
+  $("uhdInfo").textContent = data.uhd.catalog
+    ? "UHD in der ASTRA-Liste: " + data.uhd.catalog + ", davon auf dem Receiver gefunden: " + data.uhd.on_receiver : "";
   $("channelRows").replaceChildren(...data.items.map((c) => {
     const tr = el("tr"), cell = el("td");
     const options = c.match.candidates.concat(c.match.suggestions);
@@ -255,9 +270,47 @@ async function loadChannels() {
       cell.append(select);
     }
     tr.append(el("td", c.name + " " + c.quality), el("td", c.frequency + " " + c.polarization + " " + c.rate),
-      el("td", c.match.status), cell);
+      el("td", statusText(c)), cell);
     return tr;
   }));
+}
+const when = (seconds) => seconds ? new Date(seconds * 1000).toLocaleString("de-DE") : "noch nie";
+function changeLines(diff) {
+  return ["Neu: " + diff.added.length + "  Entfernt: " + diff.removed.length + "  Geändert: " + diff.changed.length,
+    ...diff.added.slice(0, 50).map((n) => "+ " + n), ...diff.removed.slice(0, 50).map((n) => "- " + n),
+    ...diff.changed.slice(0, 50).map((c) => "~ " + c.name + " (" + c.fields.join(", ") + ")")];
+}
+async function loadAstra() {
+  const a = await api("astra");
+  $("astraConsent").checked = a.consent;
+  $("astraInterval").value = a.interval;
+  $("astraRefresh").disabled = !a.consent || a.running;
+  $("astraBadge").textContent = !a.consent ? "Aus" : a.interval === "off" ? "Manuell" : "Automatisch";
+  const lines = ["Letzter erfolgreicher Abruf: " + when(a.state.last_success)];
+  if (a.next_due) lines.push("Nächster Abruf: " + when(a.next_due));
+  if (a.state.error) lines.push("Letzter Fehler: " + a.state.error + " (bisherige Liste bleibt gültig)");
+  if (a.source) {
+    lines.push("Katalog: " + (a.source.origin === "download" ? "Abruf " + a.source.url : "manueller Import")
+      + ", " + a.source.imported + ", SHA256 " + a.source.sha256.slice(0, 16) + "…");
+  }
+  $("astraInfo").textContent = lines.join("\n");
+}
+async function saveAstra() {
+  await api("settings", {astra_consent: $("astraConsent").checked, astra_interval: $("astraInterval").value});
+  await loadAstra();
+}
+async function refreshAstra() {
+  $("astraRefresh").disabled = true;
+  say("ASTRA-Liste wird geladen …");
+  try {
+    const r = await api("astra/refresh", {});
+    $("astraChanges").hidden = !r.diff;
+    if (r.diff) $("astraChanges").textContent = changeLines(r.diff).join("\n");
+    await loadChannels();
+    say((r.result === "updated" ? "Aktualisiert: " : "Unverändert: ") + r.channels + " Sender");
+  } finally {
+    await loadAstra();
+  }
 }
 async function upload(inputId, path) {
   const file = $(inputId).files[0];
@@ -274,7 +327,7 @@ async function importXlsx(commit) {
     ...r.rejected.slice(0, 20).map((x) => "Zeile " + x.row + " " + x.name + ": " + x.reason),
   ].join("\n");
   $("commitImport").disabled = commit;
-  if (commit) await loadChannels();
+  if (commit) { await loadAstra(); await loadChannels(); }
 }
 
 async function makePlan() {
@@ -300,15 +353,99 @@ async function loadBackups() {
   }));
 }
 
+function fillModels(ids, selected) {
+  const all = Array.from(new Set([selected, ...ids].filter(Boolean))).sort();
+  const select = $("settings").elements.openai_model;
+  select.replaceChildren(el("option", "– bitte wählen –", {value: ""}), ...all.map((id) => el("option", id, {value: id})));
+  select.value = selected || "";
+}
+function showKey(s) {
+  $("keyBadge").textContent = s.openai_key_present ? "Schlüssel vorhanden" : "Kein Schlüssel";
+  $("keyState").textContent = s.openai_key_from_environment
+    ? "Ein Schlüssel aus der Umgebungsvariable OPENAI_API_KEY hat Vorrang."
+    : "Gespeichert wird nur im Datenverzeichnis (Rechte 600). Setzen geht nur lokal, per SSH-Tunnel oder über TLS.";
+}
 async function loadSettings() {
   const s = await api("settings");
-  const defaults = {openai_model: "", openai_daily_limit: 10, openai_max_output_tokens: 4000, openai_timeout: 60};
+  const defaults = {openai_daily_limit: 10, openai_max_output_tokens: 4000, openai_timeout: 60};
   for (const [key, value] of Object.entries(defaults)) $("settings").elements[key].value = s[key] ?? value;
-  $("keyState").textContent = s.openai_key_present
-    ? "API-Schlüssel vorhanden."
-    : "Kein API-Schlüssel. Auf dem Receiver als openai.key (Rechte 600) im Datenverzeichnis ablegen.";
+  fillModels([], s.openai_model);
+  showKey(s);
+}
+async function setKey(key) {
+  showKey(await api("openai-key", {key}));
+  $("apiKey").value = "";
 }
 
+const SCAN_STATE = {idle: "bereit", scanning: "sucht", waiting: "wartet", paused: "pausiert", done: "fertig"};
+async function loadTargets() {
+  try {
+    const data = await api("scan/targets");
+    $("scanTarget").replaceChildren(...data.items.map((t) => el("option",
+      t.frequency + " " + t.polarization + " " + t.symbol_rate + (t.reason ? " – " + t.reason + " (" + t.missing.length + ")" : ""),
+      {value: t.key})));
+  } catch (error) {
+    say(error.message, true);
+  }
+}
+async function loadScan() {
+  const s = await api("scan");
+  $("scanBadge").textContent = s.plugin ? "Plugin aktiv" : "Plugin nicht erreichbar";
+  $("scanAuto").checked = s.auto;
+  const lines = [];
+  if (s.state) lines.push("Zustand: " + (SCAN_STATE[s.state] || s.state) + (s.reason ? " – " + s.reason : ""));
+  if (s.command) lines.push("Letzter Befehl: " + s.command + (s.plugin ? "" : " (wartet auf das Plugin)"));
+  if (s.current) {
+    lines.push("Transponder " + Math.round(s.current.frequency / 1000) + " " + "HVLR"[s.current.polarization]
+      + " an Tuner " + String.fromCharCode(65 + s.slot));
+  }
+  const signal = s.signal || {};
+  if (signal.tuner_state) {
+    lines.push("Signal: " + signal.tuner_state + Object.entries(signal).filter(([k]) => k !== "tuner_state")
+      .map(([k, v]) => ", " + k + " " + v).join(""));
+  }
+  if (s.total) lines.push((s.total - s.remaining) + " von " + s.total + " Transpondern bearbeitet");
+  $("scanState").textContent = lines.join("\n");
+  $("scanProgress").value = s.total ? (s.total - s.remaining) / s.total : 0;
+  $("tuners").replaceChildren(...(s.tuners || []).map((t) => el("li",
+    t.name + ": " + (t.live ? "Live-TV (wird nicht benutzt)" : t.usable ? "für den Suchlauf nutzbar" : "nicht nutzbar"))));
+  $("scanRows").replaceChildren(...s.results.map((r) => {
+    const tr = el("tr");
+    tr.append(el("td", r.name + (r.previous ? " (bisher " + r.previous + ")" : "")),
+      el("td", Math.round(r.frequency / 1000) + " " + "HVLR"[r.polarization]),
+      el("td", r.state), el("td", r.encrypted ? "verschlüsselt" : "frei"));
+    return tr;
+  }));
+  $("scanLog").textContent = (s.log || []).slice().reverse()
+    .map((l) => new Date(l.time * 1000).toLocaleTimeString("de-DE") + " " + l.text).join("\n");
+}
+async function startScan(mode, transponders) {
+  const r = await api("scan/start", {mode, transponders});
+  await loadScan();
+  say(r.queued + " Transponder eingereiht.");
+}
+async function loadTemplates() {
+  const [t, s] = [await api("templates"), await api("settings")];
+  if ($("state").options.length === 1) {
+    $("state").append(...Object.entries(t.states).map(([code, name]) => el("option", name, {value: code})));
+  }
+  const ready = s.openai_key_present && s.openai_model;
+  $("ask").disabled = !ready;
+  $("aiState").textContent = ready ? "Modell: " + s.openai_model : "Zuerst im Reiter „Assistent“ Schlüssel und Modell speichern.";
+}
+async function loadSnapshots() {
+  const data = await api("snapshots");
+  $("snapshots").replaceChildren(...data.items.map((s) => {
+    const li = el("li", new Date(s.created).toLocaleString("de-DE") + " · " + s.reason + " · " + s.files.length + " Dateien ");
+    li.append(el("button", "Wiederherstellen", {type: "button", onclick: run(async () => {
+      if (!confirm("lamedb und Bouquets auf diesen Stand zurücksetzen? Der jetzige Stand wird vorher gesichert.")) return;
+      const r = await api("snapshots/restore", {id: s.id, approved: true, no_recording: $("noRecording").checked});
+      await loadSnapshots();
+      say("Wiederhergestellt. " + (r.reloaded ? "Bouquets neu geladen; " : "") + "Senderliste am Receiver neu laden.");
+    })}));
+    return li;
+  }));
+}
 function download(filename, content) {
   const link = el("a", null, {href: URL.createObjectURL(new Blob([content], {type: "text/plain"})), download: filename});
   link.click();
@@ -318,7 +455,7 @@ function showProposal(items, definitions) {
   proposal = items;
   if (definitions) $("rules").value = JSON.stringify(definitions, null, 2);
   $("proposal").textContent = items.map((b) => b.name + " (" + b.kind + "): " + b.refs.length + " Sender\n  "
-    + b.refs.slice(0, 30).map((r) => names[r] || r).join(", ")).join("\n");
+    + (b.refs.slice(0, 60).map((r) => names[r] || r).join(", ") || "keine passenden Sender in Ihrer Liste")).join("\n") || "Kein Vorschlag.";
   $("adopt").disabled = !items.some((b) => b.refs.length);
 }
 
@@ -374,6 +511,11 @@ $("adopt").onclick = run(async () => {
   for (const b of proposal.filter((x) => x.refs.length)) create(b.kind, b.name).refs = b.refs;
   await save();
 });
+$("astra").onsubmit = (event) => event.preventDefault();
+$("astraConsent").onchange = run(saveAstra);
+$("astraInterval").onchange = run(saveAstra);
+$("astraRefresh").onclick = run(refreshAstra);
+for (const box of $("astra").querySelectorAll('input[type="checkbox"][name]')) box.onchange = run(loadChannels);
 $("previewImport").onclick = run(() => importXlsx(false));
 $("commitImport").onclick = run(() => importXlsx(true));
 $("xlsx").onchange = () => { $("commitImport").disabled = true; };
@@ -394,8 +536,6 @@ $("doApply").onclick = run(async () => {
 $("ask").onclick = run(async () => {
   say("Anfrage läuft …");
   const r = await api("assistant", {prompt: $("prompt").value, consent: $("consent").checked});
-  await openTab("bouquets");
-  $("rules").parentElement.open = true;
   showProposal(r.proposal, r.rules);
   say("Vorschlag prüfen und gegebenenfalls übernehmen.");
 });
@@ -405,6 +545,40 @@ $("settings").onsubmit = run(async () => {
     openai_max_output_tokens: Number(f.openai_max_output_tokens.value), openai_timeout: Number(f.openai_timeout.value)});
   say("Gespeichert.");
 });
+$("keyForm").onsubmit = run(async () => {
+  const key = $("apiKey").value.trim();
+  if (!key) throw new Error("Bitte einen Schlüssel eingeben");
+  await setKey(key);
+  say("Schlüssel gespeichert.");
+});
+$("deleteKey").onclick = run(async () => {
+  if (!confirm("Gespeicherten API-Schlüssel löschen?")) return;
+  await setKey("");
+  say("Schlüssel gelöscht.");
+});
+$("loadModels").onclick = run(async () => {
+  const r = await api("openai-models", {});
+  fillModels(r.items, $("settings").elements.openai_model.value);
+  say(r.items.length + " Modelle geladen. Bitte wählen und speichern.");
+});
+for (const button of document.querySelectorAll("[data-template]")) {
+  button.onclick = run(async () => {
+    showProposal((await api("bouquets/template", {template: button.dataset.template, state: $("state").value})).items);
+  });
+}
+$("snapshot").onclick = run(async () => {
+  await api("snapshots", {});
+  await loadSnapshots();
+  say("Gesichert.");
+});
+$("scanMissing").onclick = run(() => startScan("missing"));
+$("scanAll").onclick = run(() => startScan("all"));
+$("scanOne").onclick = run(() => startScan("selected", [$("scanTarget").value]));
+for (const [id, command] of [["scanPause", "pause"], ["scanResume", "resume"], ["scanAbort", "abort"]]) {
+  $(id).onclick = run(async () => { await api("scan/command", {command}); await loadScan(); });
+}
+$("scanAuto").onchange = run(() => api("settings", {scan_auto: $("scanAuto").checked}));
+setInterval(() => { if ($("scan").classList.contains("active") && !document.hidden) run(loadScan)(); }, 3000);
 $("diagnose").onclick = run(async () => { $("diagnostics").textContent = JSON.stringify(await api("diagnostics"), null, 2); });
 $("update").onclick = run(async () => {
   const r = await api("update-check", {});

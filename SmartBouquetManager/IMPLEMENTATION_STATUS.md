@@ -5,6 +5,15 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 |---|---|---|
 | lamedb v4/v5 | implemented | synthetic fixtures; one real v4 file parsed locally (429 services on 19.2E, 59 transponders, none malformed); real v5 untested |
 | ASTRA XLSX and JSON import | implemented | synthetic tests; real export and JSON of 2026-12-04 imported locally: 844 channels (712 TV, 132 radio), 700 rows rejected (699 other satellites, 1 HbbTV), repeated listings combined. matched against one real lamedb: 187 of 844 catalogue entries (187 of 429 receiver services), none ambiguous; the rest mostly differ in name or are absent from the receiver list |
+| Opt-in ASTRA download, schedule, archive | implemented | synthetic tests; live contract test and one real download on macOS (2026-12-04): 844 channels, second run unchanged; TLS to astra.de from the receiver untested; scheduler loop not observed over days |
+| OpenAI key and model selection in the UI | implemented, **never called live** | synthetic tests |
+| UHD | catalogue shows 8 UHD channels on 19.2E | none found in the one real lamedb: no service on 10994 H |
+| Bouquet templates, AI box in bouquet tab | implemented | synthetic tests; templates tried on one real lamedb; AI never called live |
+| Full backup/restore incl. lamedb | implemented | temporary directories incl. injected failure; not on Enigma2 |
+| Writing new services into lamedb | not implemented | catalogue lacks SID/TSID/ONID |
+| Background scan: engine, API, UI | implemented, **experimental** | SIMULATED tuners only (unit/HTTP tests, also on the ARM32 rootfs); browser test without plugin |
+| Background scan: Enigma2 plugin | written, **never executed** | source review only; package install/remove and Python syntax check in the rootfs; no enigma2 process |
+| NIT, PAT, PMT, EIT; writing found services to lamedb | not implemented | ADR 0011 |
 | Detail page import | implemented, fragile | synthetic HTML only; real markup unverified |
 | Matching, aliases, manual mapping | implemented | synthetic; aliases have no UI (edit `aliases.json`) |
 | Filters and rules | implemented | synthetic; countries from the JSON list; markets from detail pages or overrides |
@@ -17,7 +26,7 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 | IPK build and static validation | implemented | `ar` format, explicit dependencies; unit tests including defective packages |
 | Install, dependencies, service, SysVinit links, reinstall, upgrade, remove | implemented | OpenATV 8.0.1 duo4k rootfs (build 20261204), ARM32 under QEMU, offline; autostart checked by running the rc links, no real boot |
 | Quality gates | implemented | ruff, mypy, pytest, Playwright |
-| Local VS Code environment | implemented | `make check`, `package-test`, `arm-test` (48 tests), `emulator-test` run on macOS (2026-12-04); `make check` also in the devcontainer; launch configurations and Test Explorer not exercised interactively |
+| Local VS Code environment | implemented | `make check`, `package-test`, `arm-test` (48 tests), `emulator-test` run on macOS (2026-12-04); `make check` also in the devcontainer; all launch configurations hit a breakpoint through debugpy's adapter (scripted, 2026-12-04); not clicked through in the editor UI |
 | Hardware-in-the-loop | prepared | `tools/hil.py` tested with fake SSH only; no runner, receiver never contacted |
 | Release workflow | prepared | never run |
 | Signed releases | not implemented | needs a signing key chosen by the owner |
@@ -28,3 +37,6 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 2. `bouquets.tv`, `bouquets.radio` (and `lamedb5` if present), outside git. `lamedb` received.
 3. From the receiver: `python3 --version`, `opkg print-architecture`, `opkg list-installed | grep python3`.
 4. Approval before any installation or release.
+
+## Hardware acceptance of the scan (all open, each needs approval)
+Receiver backup first. Check for each: live TV during scan; recording during scan; concurrent streaming; no free tuner; upcoming timer; zapping during scan; Unicable user-band conflicts; abort and release of the tuner.

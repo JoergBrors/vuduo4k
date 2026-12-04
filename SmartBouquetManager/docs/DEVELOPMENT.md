@@ -11,7 +11,7 @@ make check-all  # additionally package-test, arm-test, emulator-test (Docker)
 
 ## VS Code
 Open the repository root and install the recommended extensions.
-- **Debugging:** launch configurations start the server with local or synthetic data (breakpoints work), the current test file, or the browser test.
+- **Debugging:** set a breakpoint, open "Run and Debug" (⇧⌘D), pick a configuration, press F5. Server (local or synthetic data, then use http://127.0.0.1:8090; stop `make run` first), current test file, tests by name, all tests, data check, IPK build, IPK validation, browser test. Needs `make setup` and the Python and Python Debugger extensions. Code inside the Docker emulator cannot be debugged this way.
 - **Test Explorer:** pytest, configured in `.vscode/settings.json`.
 - **Tasks:** one per `make` target; the default build task is `package-validate`, the default test task `check`.
 - **Dev container:** "Reopen in Container" for a Linux run of `make check`. Docker based targets must run on the Mac.

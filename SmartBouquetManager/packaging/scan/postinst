@@ -1,0 +1,5 @@
+#!/bin/sh
+[ -n "$D" ] && exit 0
+# The GUI is never restarted automatically: that would interrupt TV and recordings.
+echo "SmartBouquetScan wird erst nach einem GUI-Neustart geladen."
+exit 0

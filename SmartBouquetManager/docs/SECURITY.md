@@ -1,4 +1,5 @@
 # Security and privacy
+The scan plugin runs inside Enigma2 as root. It opens no port, reads `<data>/scan/control.json` (mode 600) and treats received service names as untrusted text (bounded, escaped in the UI).
 ## Controls
 - Default bind 127.0.0.1. Other addresses require a password, `--host-name`, and TLS or the explicit `--allow-plaintext-lan`.
 - PBKDF2-SHA256 (200,000 iterations); in-memory sessions, 30 min idle; HttpOnly, SameSite=Strict, Secure with TLS; 5 login attempts per minute.
@@ -15,7 +16,7 @@
 - Rootfs containers receive only the application sources and the built package, never the repository root with private files.
 
 ## Privacy
-No telemetry. Network use: update check (on click, to GitHub), assistant (on consent, to OpenAI: instruction text and genre/language/provider/country vocabulary; `store: false`), OpenWebif on loopback. The OpenAI key comes from `OPENAI_API_KEY` or `openai.key` (mode 600) and cannot be set or read through the web UI. OpenAI's own retention rules still apply.
+No telemetry. Network use: ASTRA list (only after opt-in, to astra.de), model list (on click, to OpenAI), update check (on click, to GitHub), assistant (on consent, to OpenAI: instruction text and genre/language/provider/country vocabulary; `store: false`), OpenWebif on loopback. The OpenAI key comes from `OPENAI_API_KEY` or `openai.key` (mode 600) can be set but never read through the web UI; setting it needs a loopback client or TLS. OpenAI's own retention rules still apply.
 
 ## Known risks
 - The service runs as root on OpenATV (it must write `/etc/enigma2`); no privilege separation.

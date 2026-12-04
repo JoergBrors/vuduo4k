@@ -19,6 +19,7 @@
   <button data-tab="services">Sender</button>
   <button data-tab="catalog">ASTRA &amp; Abgleich</button>
   <button data-tab="bouquets">Bouquets</button>
+  <button data-tab="scan">Suchlauf</button>
   <button data-tab="apply">Übernahme</button>
   <button data-tab="assistant">Assistent</button>
   <button data-tab="system">System</button>
@@ -49,15 +50,64 @@
 </section>
 
 <section id="catalog">
-  <p>Senderliste selbst bei astra.de speichern (private Nutzung): XLSX-Export oder JSON (enthält zusätzlich Herkunftsländer und Pakete). Es erfolgt kein automatischer Abruf.</p>
+  <form id="astra" class="card astra">
+    <div class="head">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 0 0 10 10zM9 15l4-4M13 7a4 4 0 0 1 4 4M13 3a8 8 0 0 1 8 8"/></svg>
+      <div><h2>ASTRA Senderdatenbank</h2><p class="muted">Offizielle ASTRA-Senderübersicht</p></div>
+      <span id="astraBadge" class="badge">Aus</span>
+    </div>
+    <hr>
+    <fieldset class="row"><legend>Satellitenposition</legend>
+      <label><input type="radio" name="position" checked> ASTRA 19,2° Ost</label>
+      <label class="off"><input type="radio" name="position" disabled> Alle ASTRA-Satelliten (nicht unterstützt)</label>
+    </fieldset>
+    <fieldset><legend>Senderqualität (Anzeige)</legend>
+      <label><input type="checkbox" name="quality" value="UHD" checked> UHD / 4K</label>
+      <label><input type="checkbox" name="quality" value="HD" checked> HD</label>
+      <label><input type="checkbox" name="quality" value="SD" checked> SD</label>
+    </fieldset>
+    <fieldset><legend>Empfangsart (Anzeige)</legend>
+      <label><input type="checkbox" name="access" value="fta" checked> Frei empfangbar (FTA)</label>
+      <label><input type="checkbox" name="access" value="encrypted" checked> Verschlüsselte Sender</label>
+    </fieldset>
+    <hr>
+    <label class="field">Automatische Aktualisierung
+      <select id="astraInterval"><option value="off">Aus</option><option value="daily">Täglich</option><option value="weekly">Wöchentlich</option><option value="monthly">Monatlich</option></select></label>
+    <label class="consent"><input type="checkbox" id="astraConsent"> Ich rufe die Daten ausschließlich privat ab und habe die Nutzungsbedingungen gelesen (astra.de/nutzungsbedingungen-1).</label>
+    <button type="button" id="astraRefresh" class="wide" disabled>⤓ ASTRA-Senderliste aktualisieren</button>
+    <p id="astraInfo" class="muted"></p>
+    <p id="uhdInfo" class="muted"></p>
+    <pre id="astraChanges" hidden></pre>
+  </form>
+  <div class="card">
+  <h2>Manueller Import</h2>
+  <p class="muted">Ersatzweg ohne Netzabruf: selbst bei astra.de gespeicherte XLSX- oder JSON-Datei (private Nutzung).</p>
   <p><label>Senderliste (XLSX oder JSON) <input type="file" id="xlsx" accept=".xlsx,.json"></label>
      <button id="previewImport">Prüfen</button> <button id="commitImport" disabled>Importieren</button></p>
   <p><label>Gespeicherte Senderdetailseite (HTML) <input type="file" id="detail" accept=".html,.htm"></label> <button id="importDetail">Übernehmen</button></p>
   <pre id="importResult"></pre>
+  </div>
+  <div class="card">
   <p class="bar"><input id="channelText" type="search" placeholder="ASTRA-Sender suchen" aria-label="ASTRA-Sender suchen">
     <select id="channelStatus" aria-label="Abgleich"><option value="">Alle</option><option value="unmatched">Nicht gefunden</option><option value="ambiguous">Mehrdeutig</option><option value="matched">Eindeutig</option><option value="reviewed">Manuell geprüft</option></select>
     <span id="channelCount"></span></p>
   <div class="scroll"><table><thead><tr><th>ASTRA-Sender</th><th>Transponder</th><th>Status</th><th>Zuordnung prüfen</th></tr></thead><tbody id="channelRows"></tbody></table></div>
+  </div>
+</section>
+
+<section id="scan">
+  <p class="muted">Experimentell: noch nie auf einem Receiver gelaufen. Benötigt das Zusatzpaket smartbouquetmanager-scan. Die lamedb wird nicht verändert.</p>
+  <p><span id="scanBadge" class="badge">Plugin nicht erreichbar</span></p>
+  <p id="scanState" class="muted"></p>
+  <progress id="scanProgress" max="1" value="0"></progress>
+  <p class="bar"><button type="button" id="scanMissing">Fehlende Transponder suchen</button><button type="button" id="scanAll">Alle durchsuchen</button>
+    <button type="button" id="scanPause">Pause</button><button type="button" id="scanResume">Fortsetzen</button><button type="button" id="scanAbort">Abbrechen</button></p>
+  <p><label><input type="checkbox" id="scanAuto"> Nach einer ASTRA-Aktualisierung fehlende Transponder automatisch suchen</label></p>
+  <p class="bar"><select id="scanTarget" aria-label="Transponder"></select><button type="button" id="scanOne">Diesen Transponder suchen</button></p>
+  <h2>Tuner</h2><ul id="tuners"></ul>
+  <h2>Gefundene Sender</h2>
+  <div class="scroll"><table><thead><tr><th>Sender</th><th>Transponder</th><th>Stand</th><th>Zugang</th></tr></thead><tbody id="scanRows"></tbody></table></div>
+  <h2>Protokoll</h2><pre id="scanLog"></pre>
 </section>
 
 <section id="bouquets">
@@ -69,10 +119,22 @@
     <button id="save">Speichern</button><span id="dirty"></span></p>
   <p>Mehrfachauswahl mit Klick, Umschalt, Strg/⌘. Verschieben per Drag &amp; Drop oder Alt+Pfeiltasten. Entf entfernt.</p>
   <ul id="entries" role="listbox" aria-multiselectable="true" aria-label="Sender im Bouquet"></ul>
+  <h2>Vorlagen</h2>
+  <p class="bar"><select id="state" aria-label="Bundesland"><option value="">Bundesland wählen</option></select>
+    <button type="button" data-template="bundesland">Bundesland</button>
+    <button type="button" data-template="public">Öffentlich-rechtlich</button>
+    <button type="button" data-template="hdplus">HD+</button>
+    <button type="button" data-template="sd">SD</button></p>
+  <h2>Mit KI erstellen</h2>
+  <textarea id="prompt" rows="3" maxlength="2000" aria-label="Anweisung" placeholder="z. B. Alle freien deutschen Nachrichten- und Doku-Sender in HD"></textarea>
+  <p><label><input type="checkbox" id="consent"> Anweisung sowie Genres, Sprachen, Anbieter und Länder an OpenAI übertragen (Kosten in Ihrem API-Konto)</label></p>
+  <p class="bar"><button type="button" id="ask">Mit KI vorschlagen</button><span id="aiState" class="muted"></span></p>
+  <h2>Vorschau</h2>
+  <pre id="proposal">Noch kein Vorschlag.</pre>
+  <p><button type="button" id="adopt" disabled>Als Bouquet übernehmen</button></p>
   <details><summary>Intelligente Regeln (JSON)</summary>
     <textarea id="rules" rows="12" aria-label="Regeln"></textarea>
-    <p><button id="generate">Vorschau erzeugen</button> <button id="adopt" disabled>Als Entwürfe übernehmen</button></p>
-    <pre id="proposal"></pre>
+    <p><button id="generate">Vorschau erzeugen</button></p>
   </details>
 </section>
 
@@ -82,26 +144,35 @@
   <pre id="diff"></pre>
   <p><label><input type="checkbox" id="noRecording"> Es läuft keine Aufnahme (nötig, falls Status unbekannt)</label></p>
   <button id="doApply" disabled>Auf Receiver übernehmen</button>
-  <h2>Backups</h2><ul id="backups"></ul>
+  <h2>Übernahme rückgängig machen</h2><ul id="backups"></ul>
+  <h2>Vollsicherung (lamedb und alle Bouquets)</h2>
+  <p><button type="button" id="snapshot">Jetzt sichern</button></p>
+  <ul id="snapshots"></ul>
 </section>
 
 <section id="assistant">
-  <p>Optional. Übertragen werden Ihre Anweisung sowie vorkommende Genres, Sprachen, Anbieter und Länder an OpenAI. Kosten fallen in Ihrem API-Konto an.</p>
-  <textarea id="prompt" rows="5" maxlength="2000" aria-label="Anweisung"></textarea>
-  <p><label><input type="checkbox" id="consent"> Ich stimme dieser Übertragung zu</label></p>
-  <button id="ask">Regeln vorschlagen</button>
+  <div class="card astra">
+    <div class="head"><div><h2>OpenAI-Assistent</h2><p class="muted">Optional – alles andere funktioniert ohne Schlüssel</p></div><span id="keyBadge" class="badge">Kein Schlüssel</span></div>
+    <hr>
+    <form id="keyForm">
+      <label class="field">API-Schlüssel
+        <input type="password" id="apiKey" autocomplete="off" spellcheck="false" placeholder="wird nie angezeigt"></label>
+      <p class="bar"><button>Schlüssel speichern</button><button type="button" id="deleteKey">Löschen</button></p>
+      <p id="keyState" class="muted"></p>
+    </form>
+    <hr>
+    <form id="settings">
+      <label class="field">Modell <select name="openai_model"></select></label>
+      <p><button type="button" id="loadModels" class="wide">Verfügbare Modelle laden</button></p>
+      <label class="field">Anfragen pro Tag <input name="openai_daily_limit" type="number" min="0" max="100"></label>
+      <label class="field">Max. Ausgabetokens <input name="openai_max_output_tokens" type="number" min="256" max="32000"></label>
+      <label class="field">Zeitlimit (s) <input name="openai_timeout" type="number" min="5" max="180"></label>
+      <button class="wide">Einstellungen speichern</button>
+    </form>
+  </div>
 </section>
 
 <section id="system">
-  <h2>Assistent</h2>
-  <form id="settings">
-    <label>Modell <input name="openai_model" maxlength="100"></label>
-    <label>Anfragen pro Tag <input name="openai_daily_limit" type="number" min="0" max="100"></label>
-    <label>Max. Ausgabetokens <input name="openai_max_output_tokens" type="number" min="256" max="32000"></label>
-    <label>Zeitlimit (s) <input name="openai_timeout" type="number" min="5" max="180"></label>
-    <button>Speichern</button>
-  </form>
-  <p id="keyState"></p>
   <h2>Diagnose</h2><button id="diagnose">Aktualisieren</button><pre id="diagnostics"></pre>
   <h2>Update</h2><button id="update">Nach Release suchen</button><pre id="updateResult"></pre>
 </section>

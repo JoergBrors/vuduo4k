@@ -3,8 +3,11 @@ Local web application for Enigma2 bouquets, targeting the original VU+ Duo 4K (`
 
 ## What it does
 - Reads lamedb v4/v5 (Astra 19.2° East, TV and radio).
+- Optionally downloads the public ASTRA list on a schedule (off by default, [ADR 0010](docs/adr/0010-astra-download.md)).
 - Imports a manually downloaded ASTRA XLSX and saved channel detail pages, and reports added/removed/changed channels.
 - Matches deterministically; ambiguous or missing entries are left for review.
+- Templates (federal state by name heuristic, public broadcasters, HD+, SD) and AI proposals in the bouquet tab.
+- Full backup and restore of lamedb and all bouquet files.
 - German web UI: search and filters, bouquet editor (multi-select, drag & drop, Alt+arrows), rule-based bouquets, export.
 - Previews a diff, backs up, applies atomically, rolls back on failure and restores on request.
 - Optional OpenAI assistant that proposes rules only. Everything else works without a key.
@@ -19,12 +22,20 @@ Open http://127.0.0.1:8090. Work on a copy; never commit receiver data.
 
 The previous commands still work: `python3 app.py --directory DIR` and `python3 astra.py sender.xlsx --lamedb FILE [--fta-hd --german --bouquet]`.
 
+## Background scan (experimental)
+Optional package `smartbouquetmanager-scan` plus the tab "Suchlauf". It reads the service table of single transponders on tuners that are free and configured for 19.2E, and only lists what it finds: lamedb stays unchanged. **It has never run on a receiver; uninterrupted TV, recording or streaming is not guaranteed.** The GUI must be restarted once by you after installing it. Details and open risks: [ADR 0011](docs/adr/0011-background-scan.md).
+
 ## Data source
-Save the list yourself in a browser; the application never fetches from astra.de ([ADR 0002](docs/adr/0002-astra-import.md)). Do not redistribute the data.
+Private use only ([terms](https://astra.de/nutzungsbedingungen-1)); do not redistribute the data.
+
+**Automatic (opt-in):** tab "ASTRA & Abgleich": confirm the terms, choose an interval, or press the update button. Command line: `smartbouquetmanager astra-update`. The list is the JSON behind the site's XLSX button; the interface is undocumented.
+
+**Manual fallback:**
 - XLSX: button "XLSX Herunterladen" on https://astra.de/tv-radio-mehr/senderuebersicht?layout=list
 - JSON (recommended, includes countries of origin and packages): open https://astra.de/channel-finder/listing and save the page. This is the site's internal, undocumented interface and can change without notice.
 
 ## Limits you should know
+- A UHD channel appears on the receiver only if its transponder was scanned. The catalogue view says when a transponder is missing; service references are never invented.
 - Country of origin comes from the JSON list, detail pages or manual correction; the XLSX has none. Target market only from detail pages. Unknown values match no filter.
 - "Public broadcaster" is a name heuristic. HD+ is shown only when the data names HD+ as provider. Neither says anything about your card's entitlement.
 - Manual mapping offers only services on the same transponder.

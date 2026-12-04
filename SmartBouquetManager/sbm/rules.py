@@ -2,7 +2,7 @@
 from typing import Dict, List
 
 from .enigma2 import Service, check_title
-from .textutil import norm
+from .textutil import contains, norm
 
 QUALITIES = ("SD", "HD", "UHD")
 CATEGORIES = {  # substrings of the source's genre text
@@ -38,6 +38,10 @@ def is_public(name: str, provider: str) -> bool:
     return norm(provider) in ("ard", "zdf", "orf", "srgssr", "srg")
 
 
+# Fallback without catalogue entry, from the DVB service type of the receiver.
+SERVICE_QUALITY = {1: "SD", 22: "SD", 17: "HD", 25: "HD"}
+
+
 def view(services: Dict[str, Service], channels: List[dict], matches: Dict[str, dict],
          overrides: Dict[str, dict]) -> List[dict]:
     """One row per local service, enriched by its uniquely matched channel."""
@@ -65,7 +69,8 @@ def view(services: Dict[str, Service], channels: List[dict], matches: Dict[str, 
             "channel_id": c["id"] if c else None,
             "genre": c["genre"] if c else "", "languages": c["languages"] if c else [],
             "countries": c["countries"] if c else [], "markets": c["markets"] if c else [],
-            "quality": c["quality"] if c else "", "encryption": c["encryption"] if c else [],
+            "quality": (c or {}).get("quality") or SERVICE_QUALITY.get(service.service_type, ""),
+            "encryption": c["encryption"] if c else [],
             "fta": fta, "hdplus": hdplus, "public": is_public(service.name, provider), "tags": [],
         }
         extra = overrides.get(ref, {})
@@ -127,7 +132,7 @@ def matches_filter(row: dict, f: dict) -> bool:
         return False
     if "exclude_categories" in f and _in_category(row, f["exclude_categories"]):
         return False
-    if "exclude_names" in f and any(norm(x) and norm(x) in norm(row["name"]) for x in f["exclude_names"]):
+    if "exclude_names" in f and any(norm(x) and contains(row["name"], x) for x in f["exclude_names"]):
         return False
     access = f.get("access", "any")
     if access != "any" and row["fta"] is not {"fta": True, "encrypted": False, "unknown": None}[access]:
@@ -136,7 +141,7 @@ def matches_filter(row: dict, f: dict) -> bool:
         return False
     if "hdplus" in f and (row["hdplus"] is True) is not f["hdplus"]:
         return False
-    if "text" in f and norm(f["text"]) not in norm(row["name"] + row["provider"]):
+    if "text" in f and not (contains(row["name"], f["text"]) or contains(row["provider"], f["text"])):
         return False
     return True
 

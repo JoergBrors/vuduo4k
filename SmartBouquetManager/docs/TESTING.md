@@ -1,4 +1,5 @@
 # Testing
+Background scan: `tests/test_scan.py` uses simulated tuners. It says nothing about Enigma2, FBC or Unicable; the hardware checklist is in IMPLEMENTATION_STATUS.md.
 Development setup: `make setup`; run all commands in the repository root.
 
 | Level | Command | Needs | CI |
@@ -7,6 +8,7 @@ Development setup: `make setup`; run all commands in the repository root.
 | Unit | `make unit` | pytest | ci |
 | Integration (HTTP, security, transactions, OpenWebif contract) | `make integration-test` | pytest | ci |
 | All, standard library only | `make test` | Python 3.9+ | ci (3.9) |
+| Live contract with astra.de (one request) | `make astra-live-test` | network | never |
 | Browser end-to-end (WebKit, Chromium) | `make browser-test` | Playwright 1.60 | ci |
 | IPK build and static validation | `make package-validate` | Python | ci |
 | ARM32 install, SysVinit links, reinstall, upgrade, remove | `make package-test` | Docker with ARM emulation, 177 MB image once | openatv |

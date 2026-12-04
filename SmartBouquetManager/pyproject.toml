@@ -8,7 +8,7 @@ version = {attr = "sbm.__version__"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["integration: real HTTP server or file transactions", "browser: Playwright end-to-end"]
+markers = ["integration: real HTTP server or file transactions", "live: real astra.de request", "browser: Playwright end-to-end"]
 
 [tool.ruff]
 line-length = 130
@@ -25,6 +25,6 @@ ignore = ["S310", "S603", "S607"]
 
 [tool.mypy]
 python_version = "3.9"
-files = ["sbm", "packaging", "tools/hil.py", "../Emulator/openatv_env.py", "../tools"]
+files = ["sbm", "packaging", "enigma2plugin/SmartBouquetScan/engine.py", "tools/hil.py", "../Emulator/openatv_env.py", "../tools"]
 explicit_package_bases = true
 ignore_missing_imports = true

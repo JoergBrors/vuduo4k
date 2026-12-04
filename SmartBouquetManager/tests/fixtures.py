@@ -1,5 +1,6 @@
 """SYNTHETIC test data only. No real ASTRA or receiver data."""
 import io
+import json
 import zipfile
 from xml.sax.saxutils import escape
 
@@ -60,3 +61,12 @@ def enigma_dir(path, database=None):
 CHANNEL_ROWS = [row("Test Eins HD"), row("Test Zwei HD"),
                 row("Test Pay UHD", quality="uhd", access="Paket", encryption="videoguard", provider="HD+"),
                 row("Test Fehlt HD")]
+
+
+def listing(names=("Test Eins HD", "Test Zwei HD", "Test Fehlt HD"), html="") -> bytes:
+    """SYNTHETIC channel list in the layout of the astra.de JSON."""
+    items = [{"title": n, "serviceType": "tv", "genre": "Kultur", "language": "Deutsch", "orbitalPosition": "19.20",
+              "encryption": ["none"], "qualityName": "hd", "satellite": "astra test", "transponderNumber": "1.019",
+              "polarity": "h", "symbolRate": "22000", "frequency": "11494", "payModel": "Frei empfangbar",
+              "encoding": "mpeg-4", "countries": ["Deutschland"], "packages": [], "renderedEntity": html} for n in names]
+    return json.dumps(items).encode()

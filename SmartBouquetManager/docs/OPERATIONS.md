@@ -1,4 +1,5 @@
 # Operations
+Experimental scan plugin: `opkg install smartbouquetmanager-scan.ipk` (needs AutoBouquetsMaker), then restart the GUI at a time without recordings. Remove with `opkg remove smartbouquetmanager-scan` and restart the GUI. Not tested on a receiver.
 Installation: [INSTALL.md](INSTALL.md). Log: `/tmp/smartbouquetmanager.log` (reset at start). PID: `/var/run/smartbouquetmanager.pid`.
 
 ## Workflow
@@ -28,3 +29,9 @@ Model `duo4k`, OpenATV 8.0.1: modules, install/upgrade/remove, boot autostart, m
 
 ## Local test instance
 `make run` (native) and `make emulator-start` (OpenATV rootfs) work on copies under `.devrun/` and never contact a receiver. `make clean` removes build output and these copies. See [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## ASTRA list
+Off until enabled in the web UI. The running service checks every 15 minutes whether the interval is due; after failures it retries after 1, 2, 4 … hours, at most once per interval. State, error and next attempt are shown in the UI; originals are in `astra-archive/` in the data directory.
+
+## Full backup and restore
+Tab "Übernahme": "Jetzt sichern" copies `lamedb`, `lamedb5` and all bouquet files to `snapshots/` in the data directory (last 20). Restore needs approval and the recording check, saves the current state first and rolls back on a write error. It removes only `userbouquet.sbm_*` files unknown to the backup. Reload the **service list** on the receiver afterwards: the app only reloads bouquets, and Enigma2 may overwrite `lamedb` when it exits. Not tested on a receiver. Backups live on the same device; copy them elsewhere for disaster recovery.

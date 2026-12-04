@@ -81,4 +81,10 @@ test ! -e /usr/bin/smartbouquetmanager
 test ! -e /opt/smartbouquetmanager/sbm/service.py
 if ls /etc/rc3.d/S*smartbouquetmanager 2>/dev/null; then echo "rc link left" >&2; exit 1; fi
 if health 2>/dev/null; then echo "service still running" >&2; exit 1; fi
+step "scan plugin package (files and byte compile only: no enigma2 process here)"
+opkg install /pkg/smartbouquetmanager-scan.ipk
+python3 -c 'import glob; [compile(open(f).read(), f, "exec") for f in glob.glob("/usr/lib/enigma2/python/Plugins/Extensions/SmartBouquetScan/*.py")]'
+test -e /usr/lib/enigma2/python/Plugins/SystemPlugins/AutoBouquetsMaker/scanner/dvbreader.so
+opkg remove smartbouquetmanager-scan
+test ! -e /usr/lib/enigma2/python/Plugins/Extensions/SmartBouquetScan
 echo ROOTFS-TEST-OK

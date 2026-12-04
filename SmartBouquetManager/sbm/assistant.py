@@ -12,6 +12,9 @@ from typing import Callable, List
 from . import rules
 
 ENDPOINT = "https://api.openai.com/v1/responses"
+MODELS = "https://api.openai.com/v1/models"
+# Obviously unsuited for text with a JSON schema. Not a guarantee that the rest is suited.
+NOT_TEXT = ("embedding", "whisper", "tts", "dall-e", "moderation", "image", "audio", "realtime", "transcribe", "sora")
 MAX_PROMPT = 2000
 
 
@@ -91,6 +94,28 @@ def transport(request: dict, key: str, timeout: float) -> dict:
         raise ValueError(f"OpenAI-Fehler HTTP {error.code}") from None
     except (OSError, ValueError):
         raise ValueError("OpenAI nicht erreichbar oder Zeitlimit überschritten") from None
+
+
+def fetch_models(key: str) -> dict:
+    http = urllib.request.Request(MODELS, headers={"Authorization": "Bearer " + key})
+    try:
+        with urllib.request.urlopen(http, timeout=20) as response:
+            return json.loads(response.read(2 * 1024 * 1024))
+    except urllib.error.HTTPError as error:
+        raise ValueError(f"OpenAI-Fehler HTTP {error.code}") from None
+    except (OSError, ValueError):
+        raise ValueError("OpenAI nicht erreichbar oder Zeitlimit überschritten") from None
+
+
+def list_models(key: str, fetch: Callable = fetch_models) -> List[str]:
+    """Model ids available to this key, as reported by OpenAI."""
+    if not key:
+        raise ValueError("Zuerst einen API-Schlüssel speichern")
+    try:
+        ids = [str(m["id"]) for m in fetch(key)["data"]]
+    except (KeyError, TypeError):
+        raise ValueError("Unerwartete Antwort von OpenAI") from None
+    return sorted(i for i in ids if len(i) <= 100 and not any(word in i for word in NOT_TEXT))
 
 
 def run(store, prompt: str, rows: List[dict], key: str, send: Callable = transport) -> List[dict]:

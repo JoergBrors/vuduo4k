@@ -5,6 +5,7 @@ from pathlib import Path
 from sbm import astra, rules
 from sbm.enigma2 import parse_lamedb
 from sbm.matching import Matcher
+from sbm.textutil import contains
 
 from . import fixtures
 from .fixtures import row
@@ -88,3 +89,12 @@ class RuleTests(Base):
         for name, expected in (("ZDF HD", True), ("ORF1 HD", True), ("BR Fernsehen", True), ("one HD", True),
                                ("BRAVO TV", False), ("SRTL", False)):
             self.assertEqual(rules.is_public(name, ""), expected, name)
+
+
+class TextSearchTests(unittest.TestCase):
+    def test_no_hit_across_word_ends(self):
+        self.assertFalse(contains("Kabel Eins Doku HD", "uhd"))
+        for text, query in (("RTL UHD", "uhd"), ("ProSieben HD", "sieben"), ("Das Erste HD", "daserste"),
+                            ("Kabel Eins Doku HD", "doku hd"), ("anything", "")):
+            self.assertTrue(contains(text, query), (text, query))
+

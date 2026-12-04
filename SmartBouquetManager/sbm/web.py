@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, astra, auth, rules, updates
+from . import __version__, astra, auth, rules, templates, updates
 from .apply import Conflict
 
 STATIC = Path(__file__).with_name("static")
@@ -59,6 +59,12 @@ def services_page(app, query) -> dict:
             "duplicates": rules.duplicates(all_rows)}
 
 
+def on_transponder(channel, services) -> bool:
+    """Has the receiver any service on this channel's transponder? If not, a scan is needed."""
+    return any(s.polarization == channel.get("polarization") and abs(s.frequency - channel.get("frequency", 0)) <= 2
+               and abs(s.rate - channel.get("rate", 0)) <= 5 for s in services)
+
+
 def channels_page(app, query) -> dict:
     catalog = app.store.load("catalog")
     try:
@@ -71,13 +77,26 @@ def channels_page(app, query) -> dict:
     items = []
     for channel in catalog["channels"]:
         match = matches.get(channel["id"], {"status": "unmatched", "candidates": [], "suggestions": [], "reference": None})
+        # Repeated parameters; an empty value selects nothing (no box ticked).
+        quality = query.get("quality")
+        access = query.get("access")
+        group = "fta" if channel.get("fta") is True else "encrypted" if channel.get("fta") is False else None
+        if quality is not None and channel.get("quality") and channel["quality"] not in quality:
+            continue
+        if access is not None and group and group not in access:
+            continue
         if text in channel["name"].casefold() and (not status or match["status"] == status):
             items.append(dict(channel, match=match))
     items.sort(key=lambda c: c["name"].casefold())
+    for item in items:
+        item["transponder_known"] = on_transponder(item, services.values())
     offset, limit = _int(query, "offset", 0, 100000), _int(query, "limit", 100, 500)
     page = items[offset:offset + limit]
     refs = {r for c in page for r in c["match"]["candidates"] + c["match"]["suggestions"]}
-    return {"total": len(items), "items": page, "names": {r: services[r].name for r in refs if r in services},
+    uhd = [c for c in catalog["channels"] if c.get("quality") == "UHD"]
+    found = sum(1 for c in uhd if matches.get(c["id"], {}).get("status") in ("matched", "reviewed"))
+    return {"uhd": {"catalog": len(uhd), "on_receiver": found}, "total": len(items), "items": page,
+            "names": {r: services[r].name for r in refs if r in services},
             "source": catalog["source"], "diff": catalog["diff"]}
 
 
@@ -89,6 +108,11 @@ GET_ROUTES = {
     "/api/v1/backups": lambda app, q: {"items": app.applier.list()},
     "/api/v1/settings": lambda app, q: app.settings(),
     "/api/v1/diagnostics": lambda app, q: app.diagnostics(),
+    "/api/v1/astra": lambda app, q: app.astra_status(),
+    "/api/v1/scan": lambda app, q: app.scan_status(),
+    "/api/v1/scan/targets": lambda app, q: {"items": app.scan_targets()},
+    "/api/v1/templates": lambda app, q: templates.catalogue(),
+    "/api/v1/snapshots": lambda app, q: {"items": app.snapshots.list()},
 }
 
 
@@ -98,16 +122,23 @@ def _post_bouquet_export(app, body):
 
 
 POST_ROUTES = {
+    "/api/v1/astra/refresh": lambda app, b: app.refresh_astra(),
     "/api/v1/mappings": lambda app, b: app.set_mapping(b.get("channel_id"), b.get("ref")) or {},
     "/api/v1/overrides": lambda app, b: app.set_override(b.get("ref"), b.get("values")) or {},
     "/api/v1/bouquets": lambda app, b: app.save_bouquets(b.get("revision"), b.get("items")),
     "/api/v1/bouquets/generate": lambda app, b: {"items": app.generate(b.get("rules"))},
     "/api/v1/export": _post_bouquet_export,
+    "/api/v1/scan/start": lambda app, b: app.scan_start(b.get("mode"), b.get("transponders")),
+    "/api/v1/scan/command": lambda app, b: app.scan_command(b.get("command")),
+    "/api/v1/bouquets/template": lambda app, b: {"items": app.template(b.get("template"), b.get("state") or "")},
+    "/api/v1/snapshots": lambda app, b: app.create_snapshot(),
+    "/api/v1/snapshots/restore": lambda app, b: app.restore_snapshot(b.get("id"), b.get("approved"), b.get("no_recording")),
     "/api/v1/plans": lambda app, b: app.plan(),
     "/api/v1/apply": lambda app, b: app.apply(b.get("plan_id"), b.get("approved"), b.get("no_recording")),
     "/api/v1/restore": lambda app, b: app.restore(b.get("backup_id"), b.get("approved"), b.get("no_recording"), b.get("force")),
     "/api/v1/assistant": lambda app, b: app.assist(b.get("prompt"), b.get("consent")),
     "/api/v1/settings": lambda app, b: app.save_settings(b),
+    "/api/v1/openai-models": lambda app, b: app.models(),
     "/api/v1/update-check": lambda app, b: updates.check(),
 }
 
@@ -228,7 +259,7 @@ def make_handler(app, hosts, password_record, secure):
             route = GET_ROUTES.get(url.path)
             if not route:
                 raise HttpError(404, "not_found", "Nicht gefunden")
-            self.reply(200, route(app, parse_qs(url.query, max_num_fields=100)))
+            self.reply(200, route(app, parse_qs(url.query, keep_blank_values=url.path == "/api/v1/channels", max_num_fields=100)))
 
         def post(self):
             url = urlsplit(self.path)
@@ -258,6 +289,11 @@ def make_handler(app, hosts, password_record, secure):
                 return self.reply(200, app.import_xlsx(self.body(astra.MAX_UPLOAD), commit))
             if url.path == "/api/v1/imports/detail":
                 return self.reply(200, app.import_detail(self.body(MAX_JSON).decode("utf-8", "replace")))
+            if url.path == "/api/v1/openai-key":
+                # A secret must not cross the network in clear text.
+                if not secure and self.client_address[0] not in LOOPBACK:
+                    raise HttpError(403, "insecure", "Schlüssel nur über TLS oder lokal (SSH-Tunnel) setzbar")
+                return self.reply(200, app.set_api_key(self.json_body(4096).get("key")))
             route = POST_ROUTES.get(url.path)
             if not route:
                 raise HttpError(404, "not_found", "Nicht gefunden")
