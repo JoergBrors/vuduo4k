@@ -8,6 +8,12 @@
 - Data directory 0700, state files 0600.
 - Errors are logged with request id only.
 
+## Build and supply chain
+- OpenATV image pinned by SHA256 recorded at first download (no publisher signature); run offline. Container base pinned by digest, OE sources by commit, Python dev tools by version. GitHub actions are pinned by major tag only.
+- Packages are unsigned.
+- Never attach a self-hosted runner to this public repository without restricting it to manual runs; `hil.yml` is manual, owner-only and read-only. No runner is configured.
+- BitBake and rootfs containers receive only the application sources and the built package, never the repository root with private files.
+
 ## Privacy
 No telemetry. Network use: update check (on click, to GitHub), assistant (on consent, to OpenAI: instruction text and genre/language/provider/country vocabulary; `store: false`), OpenWebif on loopback. The OpenAI key comes from `OPENAI_API_KEY` or `openai.key` (mode 600) and cannot be set or read through the web UI. OpenAI's own retention rules still apply.
 

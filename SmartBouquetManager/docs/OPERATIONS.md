@@ -15,7 +15,13 @@ Installation: [INSTALL.md](INSTALL.md). Log: `/tmp/smartbouquetmanager.log` (res
 - The 20 newest backups are kept.
 
 ## Build
-`make package` creates `dist/smartbouquetmanager.ipk` and `SHA256SUMS`, byte-identical for identical sources (set `SOURCE_DATE_EPOCH` to change timestamps). CI artifacts are not releases. Releasing needs explicit approval.
+`make validate` creates and checks `dist/smartbouquetmanager.ipk` and `SHA256SUMS`, byte-identical for identical sources (`SOURCE_DATE_EPOCH` sets timestamps). CI artifacts are not releases, and an artifact can exist although the platform test failed: check the `OpenATV` workflow before using it.
+
+## Hardware-in-the-loop
+`python3 tools/hil.py probe root@RECEIVER` reads model, version, missing dependencies, disk, recording state. `install ... --approve-install` additionally asks for the host name, refuses during recordings or unknown state, and verifies the checksum on the receiver. Use only with approval and a backup.
+
+## Release
+Workflow `Release` (manual, `main` only): requires CI and OpenATV workflows and the confirmation that hardware acceptance was done; creates a draft. Configure required reviewers for the `release` environment in the repository settings.
 
 ## Hardware acceptance (open)
 Model `duo4k`, OpenATV 8.0.1: modules, install/upgrade/remove, boot autostart, memory and response time, real lamedb and XLSX, apply/reload/restore, recording guard, low storage, tuning of free and entitled channels.

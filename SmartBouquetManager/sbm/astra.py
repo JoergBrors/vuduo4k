@@ -57,7 +57,7 @@ def _xml(archive: zipfile.ZipFile, name: str) -> ET.Element:
     upper = raw.upper()
     if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
         raise ValueError("XML-Deklaration nicht erlaubt")
-    return ET.fromstring(raw)
+    return ET.fromstring(raw)  # noqa: S314 - DTD/entities rejected above, size bounded
 
 
 def _first_sheet(archive: zipfile.ZipFile) -> str:
@@ -127,7 +127,7 @@ def split_list(value: str) -> List[str]:
 def is_astra_192(value: str) -> bool:
     """The export writes '19.20', the web table '19.2°E'. West is rejected."""
     match = re.fullmatch(r"\s*(\d{1,3}(?:[.,]\d+)?)\s*°?\s*(e|o|ost|east)?\s*", (value or "").casefold())
-    return bool(match) and float(match.group(1).replace(",", ".")) == 19.2
+    return match is not None and float(match.group(1).replace(",", ".")) == 19.2
 
 
 def classify_access(access: str, encryption: str) -> Tuple[Optional[bool], bool]:

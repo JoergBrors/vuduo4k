@@ -3,3 +3,8 @@ __pycache__/
 dist/
 .env
 *.ipk
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+build-bitbake/

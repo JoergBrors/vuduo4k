@@ -1,0 +1,41 @@
+name: Release
+# Manual only. Creates a DRAFT release; publishing it stays a manual decision.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without "v", must equal sbm.__version__
+        required: true
+      hardware_tested:
+        description: Hardware acceptance was performed and recorded
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  software:
+    uses: ./.github/workflows/ci.yml
+  platform:
+    uses: ./.github/workflows/openatv.yml
+  draft:
+    needs: [software, platform]
+    if: github.actor == github.repository_owner && github.ref == 'refs/heads/main' && inputs.hardware_tested
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: smartbouquetmanager-ipk, path: dist}
+      - name: Verify version and checksum
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          test "$VERSION" = "$(cd SmartBouquetManager && python3 -c 'import sbm; print(sbm.__version__)')"
+          python3 SmartBouquetManager/packaging/validate_ipk.py dist/smartbouquetmanager.ipk
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release create "v$VERSION" dist/smartbouquetmanager.ipk dist/SHA256SUMS --draft --target "$GITHUB_SHA" --title "v$VERSION"

@@ -14,7 +14,9 @@ from .service import App
 from .store import Store
 from .web import create_server
 
-MODULES = ("json", "zipfile", "zlib", "xml.etree.ElementTree", "html.parser", "http.server", "ssl",
+# Importing the application itself proves that its whole import closure exists.
+MODULES = ("sbm.web", "sbm.service", "sbm.assistant", "sbm.updates", "getpass",
+           "encodings.idna", "json", "zipfile", "zlib", "xml.etree.ElementTree", "html.parser", "http.server", "ssl",
            "hashlib", "fcntl", "difflib", "urllib.request", "getpass", "secrets")
 
 

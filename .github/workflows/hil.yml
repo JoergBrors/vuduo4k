@@ -1,0 +1,19 @@
+name: Hardware-in-the-Loop
+# Manual and read-only. Needs a self-hosted runner labelled sbm-hil next to the
+# receiver, which is deliberately NOT set up. Never trigger it from pull requests:
+# this repository is public.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.actor == github.repository_owner
+    runs-on: [self-hosted, sbm-hil]
+    environment: receiver
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 SmartBouquetManager/tools/hil.py probe "$SBM_HIL_HOST"
+        env:
+          SBM_HIL_HOST: ${{ secrets.SBM_HIL_HOST }}

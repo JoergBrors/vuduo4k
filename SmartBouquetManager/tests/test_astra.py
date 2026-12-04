@@ -28,7 +28,8 @@ class ImportTests(unittest.TestCase):
 
     def test_real_export_layout(self):
         """Synthetic values in the layout observed in the real export on 2026-12-04."""
-        channels, rejected = load(row("A", position="19.20", provider="tv"), row("R", position="19.20", provider="radio", quality=""),
+        channels, rejected = load(row("A", position="19.20", provider="tv"),
+                                  row("R", position="19.20", provider="radio", quality=""),
                                   row("H", position="19.20", provider="hbb tv"), row("UK", position="28.20", provider="tv"))
         self.assertEqual([(c["name"], c["kind"], c["provider"]) for c in channels], [("A", "tv", ""), ("R", "radio", "")])
         self.assertEqual(len(rejected), 2)

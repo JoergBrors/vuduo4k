@@ -1,0 +1,9 @@
+{
+  "image": "openatv-8.0.1-vuduo4k-20261204_usb.zip",
+  "url": "https://images.mynonpublic.com/openatv/8.0/vuduo4k/openatv-8.0.1-vuduo4k-20261204_usb.zip",
+  "size": 176509005,
+  "sha256": "22ba98d6a5f0b9017f6770d41bf29787ae3a73ebbad18c48eee44c24ceab52b6",
+  "rootfs_member": "vuplus/duo4k/rootfs.tar.bz2",
+  "platform": "linux/arm/v7",
+  "note": "sha256 recorded at first download; the publisher provides no checksum or signature. The server keeps only recent daily builds."
+}

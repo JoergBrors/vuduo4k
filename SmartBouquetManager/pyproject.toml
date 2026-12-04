@@ -1,0 +1,29 @@
+[project]
+name = "smartbouquetmanager"
+dynamic = ["version"]
+requires-python = ">=3.9"
+
+[tool.setuptools.dynamic]
+version = {attr = "sbm.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: real HTTP server or file transactions"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "S"]
+# S310: URLs are fixed constants. S603/S607: fixed argument lists, no shell. S101/S105/S106: test asserts and synthetic passwords.
+ignore = ["S310", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S104", "S105", "S106", "S108"]
+"tools/browser_test.py" = ["S101"]
+
+[tool.mypy]
+python_version = "3.9"
+files = ["sbm", "packaging", "tools/openatv_env.py", "tools/hil.py"]
+ignore_missing_imports = true

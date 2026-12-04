@@ -1,66 +1,118 @@
-"""Browser end-to-end test with SYNTHETIC data. Needs: pip install playwright."""
-import sys, threading, tempfile
-from pathlib import Path
-repo = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(repo))
-sys.dont_write_bytecode = True
-from playwright.sync_api import sync_playwright
+#!/usr/bin/env python3
+"""Browser end-to-end test with SYNTHETIC data in WebKit and Chromium.
+
+Needs: pip install playwright && playwright install webkit chromium
+"""
+import sys
+import tempfile
+import threading
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.dont_write_bytecode = True
+
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+from sbm.service import App  # noqa: E402
+from sbm.web import create_server  # noqa: E402
+from tests import fixtures  # noqa: E402
+
+
+class FakeReceiver:
+    def recording(self):
+        return None
+
+    def reload_bouquets(self):
+        return False
+
+
 def until(check):
     for _ in range(100):
-        if check(): return
+        if check():
+            return
         time.sleep(0.1)
     raise AssertionError("timeout")
-from sbm.service import App
-from sbm.web import create_server
-from tests import fixtures
 
-class R:
-    def recording(self): return None
-    def reload_bouquets(self): return False
 
-failed = False
-for engine in ("webkit", "chromium"):
-    root = Path(tempfile.mkdtemp()); (root / "e2").mkdir(); fixtures.enigma_dir(root / "e2")
+def scenario(page, url: str, root: Path) -> None:
+    def tab(name):
+        page.click(f'#tabs [data-tab="{name}"]')
+
+    def first():
+        return page.inner_text("#entries li:nth-child(1)")
+
+    page.goto(url)
+    page.wait_for_selector("#status dd")
+    tab("catalog")
+    page.set_input_files("#xlsx", str(root / "s.xlsx"))
+    page.click("#previewImport")
+    page.wait_for_selector("#commitImport:enabled")
+    page.click("#commitImport")
+    page.wait_for_selector("#channelRows tr")
+    tab("services")
+    page.wait_for_selector("#serviceRows tr")
+    page.select_option('#filters [name="access"]', "fta")
+    until(lambda: page.locator("#serviceRows tr").count() == 2)
+    page.click("#selectAll")
+    page.click("#addSelected")
+    until(lambda: page.inner_text("#message").startswith("Gespeichert"))
+    tab("bouquets")
+    page.wait_for_selector("#entries li")
+    assert "Eins" in first()
+    page.click("#entries li:nth-child(2)")
+    page.keyboard.press("Alt+ArrowUp")
+    assert "Zwei" in first(), first()
+    page.drag_and_drop("#entries li:nth-child(1)", "#entries li:nth-child(2)")
+    assert "Eins" in first(), first()
+    page.click("#save")
+    until(lambda: page.inner_text("#dirty") == "")
+    tab("apply")
+    page.click("#makePlan")
+    page.wait_for_selector("#doApply:enabled")
+    page.check("#noRecording")
+    page.click("#doApply")
+    page.wait_for_selector("#backups button")
+    assert list((root / "e2").glob("userbouquet.sbm_*"))
+    page.click("#backups button")
+    until(lambda: page.inner_text("#message").startswith("Wiederhergestellt"))
+    assert (root / "e2" / "bouquets.tv").read_text() == fixtures.BOUQUETS_TV
+    tab("system")
+    page.click("#diagnose")
+    until(lambda: len(page.inner_text("#diagnostics")) > 5)
+
+
+def run(playwright, engine: str, root: Path) -> bool:
+    (root / "e2").mkdir()
+    fixtures.enigma_dir(root / "e2")
     (root / "s.xlsx").write_bytes(fixtures.xlsx(fixtures.CHANNEL_ROWS))
-    server = create_server(App(root / "e2", root / "data", R()), port=0)
+    server = create_server(App(root / "e2", root / "data", FakeReceiver()), port=0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    with sync_playwright() as p:
-        browser = getattr(p, engine).launch()
+    browser = getattr(playwright, engine).launch()
+    try:
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("console", lambda m: m.type == "error" and errors.append(m.text))
-        page.on("dialog", lambda d: d.accept("Favoriten" if d.type == "prompt" else ""))
-        tab = lambda n: page.click(f'#tabs [data-tab="{n}"]')
-        page.goto(f"http://127.0.0.1:{server.server_address[1]}/")
-        page.wait_for_selector("#status dd")
-        tab("catalog"); page.set_input_files("#xlsx", str(root / "s.xlsx")); page.click("#previewImport")
-        page.wait_for_selector("#commitImport:enabled"); page.click("#commitImport")
-        page.wait_for_selector("#channelRows tr")
-        tab("services"); page.wait_for_selector("#serviceRows tr")
-        page.select_option('#filters [name="access"]', "fta")
-        until(lambda: page.locator('#serviceRows tr').count() == 2)
-        page.click("#selectAll"); page.click("#addSelected")
-        until(lambda: page.inner_text('#message').startswith('Gespeichert'))
-        tab("bouquets"); page.wait_for_selector("#entries li")
-        first = lambda: page.inner_text("#entries li:nth-child(1)")
-        assert "Eins" in first()
-        page.click("#entries li:nth-child(2)"); page.keyboard.press("Alt+ArrowUp"); assert "Zwei" in first(), first()
-        page.drag_and_drop("#entries li:nth-child(1)", "#entries li:nth-child(2)"); assert "Eins" in first(), first()
-        page.click("#save")
-        until(lambda: page.inner_text('#dirty') == '')
-        tab("apply"); page.click("#makePlan"); page.wait_for_selector("#doApply:enabled")
-        page.check("#noRecording"); page.click("#doApply")
-        page.wait_for_selector("#backups button")
-        assert (list((root / "e2").glob("userbouquet.sbm_*")))
-        page.click("#backups button")
-        until(lambda: page.inner_text('#message').startswith('Wiederhergestellt'))
-        assert (root / "e2" / "bouquets.tv").read_text() == fixtures.BOUQUETS_TV
-        tab("system"); page.click("#diagnose"); until(lambda: len(page.inner_text('#diagnostics')) > 5)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+        page.on("dialog", lambda dialog: dialog.accept("Favoriten" if dialog.type == "prompt" else ""))
+        scenario(page, f"http://127.0.0.1:{server.server_address[1]}/", root)
         overflow = page.evaluate("document.documentElement.scrollWidth - innerWidth")
         print(engine, "OK" if not errors else errors, "horizontal overflow px:", overflow)
-        failed = failed or bool(errors) or overflow > 0
+        return not errors and overflow <= 0
+    finally:
         browser.close()
-    server.shutdown(); server.server_close()
-sys.exit(1 if failed else 0)
+        server.shutdown()
+        server.server_close()
+
+
+def main() -> int:
+    results = []
+    with sync_playwright() as playwright:
+        for engine in ("webkit", "chromium"):
+            with tempfile.TemporaryDirectory() as directory:
+                results.append(run(playwright, engine, Path(directory)))
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

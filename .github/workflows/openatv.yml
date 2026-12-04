@@ -1,0 +1,64 @@
+name: OpenATV
+# Slow platform checks. A failure here is visible and blocks the release workflow.
+on:
+  push:
+    paths:
+      - 'SmartBouquetManager/sbm/**'
+      - 'SmartBouquetManager/packaging/**'
+      - 'SmartBouquetManager/meta-smartbouquet/**'
+      - 'SmartBouquetManager/docker/**'
+      - 'SmartBouquetManager/tools/openatv_env.py'
+      - 'SmartBouquetManager/tools/rootfs_*'
+      - 'SmartBouquetManager/tools/bitbake*'
+      - '.github/workflows/openatv.yml'
+  pull_request:
+    paths:
+      - 'SmartBouquetManager/sbm/**'
+      - 'SmartBouquetManager/packaging/**'
+      - 'SmartBouquetManager/meta-smartbouquet/**'
+      - 'SmartBouquetManager/docker/**'
+      - 'SmartBouquetManager/tools/openatv_env.py'
+      - 'SmartBouquetManager/tools/rootfs_*'
+      - 'SmartBouquetManager/tools/bitbake*'
+      - '.github/workflows/openatv.yml'
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      full_bitbake:
+        description: Build the complete IPK with BitBake (hours without cache)
+        type: boolean
+        default: false
+  workflow_call:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: SmartBouquetManager
+jobs:
+  arm32-install:
+    name: ARM32 install test (OpenATV 8.0.1 rootfs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/smartbouquetmanager/openatv
+          key: openatv-${{ hashFiles('SmartBouquetManager/packaging/openatv/openatv.lock.json') }}
+      - uses: docker/setup-qemu-action@v4
+        with: {platforms: arm}
+      - run: python3 packaging/build.py && python3 packaging/validate_ipk.py
+      - run: python3 tools/openatv_env.py fetch
+      - run: python3 tools/openatv_env.py test
+  bitbake:
+    name: BitBake (meta-smartbouquet)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - run: sh tools/bitbake.sh ${{ inputs.full_bitbake && 'package' || 'install' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bitbake-output
+          path: SmartBouquetManager/build-bitbake/

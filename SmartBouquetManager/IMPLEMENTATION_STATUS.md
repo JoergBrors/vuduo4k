@@ -10,11 +10,16 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 | Filters and rules | implemented | synthetic; countries from the JSON list; markets from detail pages or overrides |
 | Web UI | implemented | automated run in WebKit and Chromium; not tried on a real iPhone/iPad/Safari |
 | Plan/apply/backup/rollback/recovery | implemented | temporary directories incl. injected failures; not on Enigma2 |
-| Recording guard and reload via OpenWebif | implemented, **unverified** | faked in tests |
+| Recording guard and reload via OpenWebif | implemented, **unverified** | response format checked against OpenWebif source; local HTTP contract tests; no running OpenWebif |
 | Auth, CSRF, Host/Origin, limits | implemented | HTTP tests; TLS health request checked once manually (not automated); no external security review |
 | OpenAI assistant | implemented, **never called live** | faked transport; request shape from official docs |
 | Update check | implemented (check only) | faked; no release exists |
-| IPK, init script, install/reinstall/remove | implemented | real opkg in OpenWrt 23.05 x86-64 container; **not OpenATV, not ARM; boot autostart untested** |
+| IPK build and static validation | implemented | `ar` format, explicit dependencies; unit tests including defective packages |
+| Install, dependencies, service, reinstall, remove | implemented | OpenATV 8.0.1 duo4k rootfs (build 20261204), ARM32 under QEMU, offline; boot autostart only as rc links |
+| OE layer `meta-smartbouquet` | implemented | parse and do_install with OE-Alliance 6.0 core/bitbake pins |
+| Quality gates | implemented | ruff, mypy, pytest, Playwright |
+| Hardware-in-the-loop | prepared | `tools/hil.py` tested with fake SSH only; no runner, receiver never contacted |
+| Release workflow | prepared | never run |
 | Signed releases | not implemented | needs a signing key chosen by the owner |
 | Hardware acceptance | not done | |
 

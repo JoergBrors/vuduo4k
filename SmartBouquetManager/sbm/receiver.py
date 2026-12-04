@@ -33,4 +33,4 @@ class Receiver:
 
     def reload_bouquets(self) -> bool:
         body = self._get("/web/servicelistreload?mode=2")
-        return bool(body) and b"<e2state>True</e2state>" in body
+        return body is not None and b"<e2state>True</e2state>" in body

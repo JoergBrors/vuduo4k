@@ -11,7 +11,7 @@ import re
 import secrets
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from .enigma2 import render_bouquet
 from .fsutil import atomic_write, refuse_symlink
@@ -95,7 +95,7 @@ class Applier:
             except ValueError as error:
                 raise ValueError(f"Bouquet {bouquet['name']}: {error}") from None
             names[kind].append(filename)
-        changes = []
+        changes: List[Tuple[str, Optional[bytes], Optional[bytes]]] = []
         existing = sorted(p.name for p in self.target.glob(PREFIX + "*") if MANAGED.fullmatch(p.name))
         for filename in sorted(set(wanted) | set(existing)):
             changes.append((filename, _read(self.target / filename), wanted.get(filename)))
@@ -105,11 +105,11 @@ class Applier:
                 if names[kind]:
                     raise ValueError(f"{index} fehlt; es wird nichts verändert")
                 continue
-            new = merge_index(old, kind, names[kind])
+            merged = merge_index(old, kind, names[kind])
             if names[kind] or PREFIX.encode() in old:
-                changes.append((index, old, new))
+                changes.append((index, old, merged))
         files = []
-        for filename, old, new in changes:
+        for filename, old, new in changes:  # new is None for deletions
             if old == new:
                 continue
             action = "create" if old is None else "delete" if new is None else "update"

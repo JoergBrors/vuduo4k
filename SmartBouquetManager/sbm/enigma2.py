@@ -79,7 +79,8 @@ def _channel_key(text: str) -> Optional[Tuple[int, int, int]]:
 
 
 def _metadata(data: str) -> Tuple[str, List[str]]:
-    provider, caids = "", []
+    provider = ""
+    caids: List[str] = []
     if data and data[1:2] != ":":  # very old format: bare provider name
         return data, caids
     for part in data.split(","):

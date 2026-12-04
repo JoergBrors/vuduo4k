@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Dict, Optional
 
 from . import __version__, assistant, astra, rules
 from .apply import Applier, Conflict
@@ -19,14 +20,14 @@ from .matching import Matcher
 from .receiver import Receiver
 from .store import Store
 
-SETTING_TYPES = {"openai_model": str, "openai_daily_limit": int, "openai_max_output_tokens": int,
+SETTING_TYPES: Dict[str, type] = {"openai_model": str, "openai_daily_limit": int, "openai_max_output_tokens": int,
                  "openai_timeout": int}
-LIMITS = {"openai_daily_limit": (0, 100), "openai_max_output_tokens": (256, 32000), "openai_timeout": (5, 180)}
+LIMITS: Dict[str, tuple] = {"openai_daily_limit": (0, 100), "openai_max_output_tokens": (256, 32000), "openai_timeout": (5, 180)}
 OVERRIDE_KEYS = ("countries", "markets", "languages", "tags", "genre", "quality", "public", "hdplus")
 
 
 class App:
-    def __init__(self, enigma_dir: Path, data_dir: Path, receiver: Receiver = None):
+    def __init__(self, enigma_dir: Path, data_dir: Path, receiver: Optional[Receiver] = None):
         self.enigma_dir = Path(enigma_dir)
         self.store = Store(data_dir)
         self.applier = Applier(self.enigma_dir, data_dir)
@@ -61,7 +62,7 @@ class App:
                   "bouquets": len(self.store.load("bouquets")["items"])}
         try:
             db = self.database()
-            counts = {}
+            counts: Dict[str, int] = {}
             for match in self.matches().values():
                 counts[match["status"]] = counts.get(match["status"], 0) + 1
             result.update(lamedb_version=db.version, services=len(db.services), skipped=db.skipped, matches=counts)
@@ -221,7 +222,7 @@ class App:
                 raise ValueError("Falscher Typ: " + key)
             if key in LIMITS and not LIMITS[key][0] <= value <= LIMITS[key][1]:
                 raise ValueError("Außerhalb des Bereichs: " + key)
-            if key == "openai_model" and len(value) > 100:
+            if key == "openai_model" and len(str(value)) > 100:
                 raise ValueError("Modellname zu lang")
         with self.lock:
             self.store.save("settings", dict(self.store.load("settings"), **values))

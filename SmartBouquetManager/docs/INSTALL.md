@@ -19,7 +19,7 @@ smartbouquetmanager check          # missing Python modules
 /etc/init.d/smartbouquetmanager status
 ssh -L 8090:127.0.0.1:8090 root@RECEIVER   # then http://127.0.0.1:8090
 ```
-The package depends on `python3`. OpenATV splits the standard library into several packages; if `check` reports missing modules the service is not started. The exact package names are **unverified**.
+OpenATV splits the standard library into many `python3-*` packages; the package lists those it needs, verified against the 8.0.1 duo4k rootfs (build 20261204). If one is not installed on the receiver, opkg fetches it from the feed. If `check` reports missing modules the service is not started.
 
 ## LAN access
 ```sh

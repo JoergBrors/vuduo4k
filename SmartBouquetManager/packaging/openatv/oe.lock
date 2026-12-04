@@ -1,0 +1,3 @@
+# Submodule commits of oe-alliance/build-enviroment, branch 6.0 (read 2026-12-04).
+OE_CORE_REV=ae5cafacec8e99c5a27fa5b3b378eefc595910ef
+BITBAKE_REV=1763256342ae4d7f8028e8222400c6fc8c24d4a3

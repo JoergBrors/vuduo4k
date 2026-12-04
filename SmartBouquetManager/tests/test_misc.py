@@ -1,8 +1,4 @@
-import hashlib
-import importlib.util
-import io
 import json
-import tarfile
 import tempfile
 import unittest
 import urllib.error
@@ -11,8 +7,6 @@ from pathlib import Path
 from sbm import __version__, assistant, updates
 from sbm.receiver import Receiver
 from sbm.store import Store
-
-ROOT = Path(__file__).resolve().parent.parent
 
 
 def answer(payload):
@@ -97,25 +91,3 @@ class UpdateAndReceiverTests(unittest.TestCase):
         receiver = Receiver(None)
         receiver._get = lambda path: b'{"isRecording": "true"}'
         self.assertTrue(receiver.recording())
-
-
-class PackageTests(unittest.TestCase):
-    def test_reproducible_and_complete(self):
-        spec = importlib.util.spec_from_file_location("build", ROOT / "packaging" / "build.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
-            first, second = module.build(Path(a)).read_bytes(), module.build(Path(b)).read_bytes()
-            self.assertEqual(first, second)
-            self.assertTrue((Path(a) / "SHA256SUMS").read_text().startswith(hashlib.sha256(first).hexdigest()))
-
-        def members(data):
-            with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-                return {m.name[2:]: tar.extractfile(m).read() if m.isfile() else None for m in tar}
-        outer = members(first)
-        data, control = members(outer["data.tar.gz"]), members(outer["control.tar.gz"])
-        for name in ("opt/smartbouquetmanager/sbm/web.py", "opt/smartbouquetmanager/sbm/static/app.js",
-                     "etc/init.d/smartbouquetmanager", "usr/bin/smartbouquetmanager"):
-            self.assertIn(name, data)
-        self.assertIn(f"Version: {__version__}".encode(), control["control"])
-        self.assertFalse(any("tests" in n or "pycache" in n for n in data))

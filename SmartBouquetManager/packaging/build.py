@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Reproducible IPK build (gzip tar format) with SHA256SUMS."""
+"""Reproducible IPK build with SHA256SUMS.
+
+Container layout as produced by OpenEmbedded and found in the OpenATV feeds:
+an `ar` archive with debian-binary, control.tar.gz and data.tar.gz.
+"""
 import gzip
 import hashlib
 import io
@@ -37,6 +41,16 @@ def archive(entries) -> bytes:
     return out.getvalue()
 
 
+def ar_archive(entries) -> bytes:
+    """Deterministic GNU-style ar archive: [(name, bytes)]."""
+    out = io.BytesIO()
+    out.write(b"!<arch>\n")
+    for name, data in entries:
+        header = f"{name + '/':<16}{EPOCH:<12}{0:<6}{0:<6}{'100644':<8}{len(data):<10}`\n"
+        out.write(header.encode("ascii") + data + (b"\n" if len(data) % 2 else b""))
+    return out.getvalue()
+
+
 def info(name: str, mode: int, directory: bool = False) -> tarfile.TarInfo:
     item = tarfile.TarInfo(name)
     item.mode, item.mtime = mode, EPOCH
@@ -63,8 +77,8 @@ def build(output: Path) -> Path:
     meta = [("control", 0o644, (control / "control").read_text().replace("@VERSION@", __version__).encode()),
             ("conffiles", 0o644, (control / "conffiles").read_bytes())]
     meta += [(n, 0o755, (control / n).read_bytes()) for n in ("postinst", "prerm", "postrm")]
-    package = archive([("debian-binary", 0o644, b"2.0\n"), ("control.tar.gz", 0o644, archive(meta)),
-                       ("data.tar.gz", 0o644, archive(list(data_entries())))])
+    package = ar_archive([("debian-binary", b"2.0\n"), ("control.tar.gz", archive(meta)),
+                          ("data.tar.gz", archive(list(data_entries())))])
     output.mkdir(parents=True, exist_ok=True)
     target = output / f"{NAME}.ipk"
     target.write_bytes(package)

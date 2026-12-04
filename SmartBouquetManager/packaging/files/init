@@ -14,8 +14,9 @@ SBM_OPTIONS=""
 running() {
     [ -r "$PIDFILE" ] || return 1
     pid=$(cat "$PIDFILE")
-    # Guard against a reused PID.
-    grep -q sbm "/proc/$pid/cmdline" 2>/dev/null
+    # Guard against a reused PID. The launcher shell has the long name, the
+    # exec'ed interpreter "-m sbm": both are our service.
+    grep -qE 'smartbouquetmanager|sbm' "/proc/$pid/cmdline" 2>/dev/null
 }
 
 start() {

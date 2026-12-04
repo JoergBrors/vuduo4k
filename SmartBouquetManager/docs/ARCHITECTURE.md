@@ -18,6 +18,18 @@ flowchart TD
  ST --> D[(/etc/smartbouquetmanager)]
 ```
 
+## Build and test
+```mermaid
+flowchart LR
+ S[sources] --> Q[ruff, mypy, pytest, Playwright]
+ S --> B[build.py] --> V[validate_ipk.py] --> A[IPK artifact]
+ B --> R[OpenATV 8.0.1 rootfs, ARM32, offline opkg]
+ S --> L[meta-smartbouquet + OE-core/BitBake pins]
+ R --> G[draft release gate]
+ Q --> G
+ H[hil.py over SSH, manual] -.-> G
+```
+
 ## Apply transaction
 ```mermaid
 sequenceDiagram
