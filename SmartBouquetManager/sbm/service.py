@@ -70,7 +70,8 @@ class App:
         return result
 
     def import_xlsx(self, data: bytes, commit: bool) -> dict:
-        channels, rejected = astra.catalog(astra.read_xlsx(data))
+        is_json = data.lstrip(b"\xef\xbb\xbf \r\n\t")[:1] in (b"[", b"{")
+        channels, rejected = astra.catalog_json(data) if is_json else astra.catalog(astra.read_xlsx(data))
         if not channels:
             raise ValueError("Keine gültigen Astra-19,2°-Sender in der Datei")
         with self.lock:
@@ -82,7 +83,7 @@ class App:
                     if not channel[key] and channel["id"] in known:
                         channel[key] = known[channel["id"]][key]
             changes = astra.diff(old["channels"], channels)
-            source = {"type": "xlsx", "sha256": hashlib.sha256(data).hexdigest(), "schema": astra.SCHEMA,
+            source = {"type": "json" if is_json else "xlsx", "sha256": hashlib.sha256(data).hexdigest(), "schema": astra.SCHEMA,
                       "imported": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
             if commit:
                 self.store.save("catalog", {"channels": channels, "rejected": rejected[:500],

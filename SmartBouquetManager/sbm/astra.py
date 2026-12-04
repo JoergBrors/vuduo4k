@@ -5,6 +5,7 @@ files are downloaded manually by the user and processed locally only.
 """
 import hashlib
 import io
+import json
 import posixpath
 import re
 import zipfile
@@ -20,7 +21,7 @@ PKG = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 MAX_UPLOAD = 8 * 1024 * 1024
 MAX_UNPACKED = 32 * 1024 * 1024
 MAX_ROWS = 20000
-SCHEMA = 2
+SCHEMA = 3
 
 # Column headers as shown on astra.de (2026-12-04) plus English variants.
 ALIASES = {
@@ -123,6 +124,12 @@ def split_list(value: str) -> List[str]:
     return [p.strip() for p in re.split(r"[,;/]", value or "") if p.strip()]
 
 
+def is_astra_192(value: str) -> bool:
+    """The export writes '19.20', the web table '19.2°E'. West is rejected."""
+    match = re.fullmatch(r"\s*(\d{1,3}(?:[.,]\d+)?)\s*°?\s*(e|o|ost|east)?\s*", (value or "").casefold())
+    return bool(match) and float(match.group(1).replace(",", ".")) == 19.2
+
+
 def classify_access(access: str, encryption: str) -> Tuple[Optional[bool], bool]:
     """Return (fta, conflict). fta is None unless both columns support it."""
     a = norm(access)
@@ -154,7 +161,7 @@ def make_channel(raw: Dict[str, str]) -> dict:
     name = raw.get("name", "").strip()
     if not name:
         raise ValueError("Name fehlt")
-    if norm(raw.get("position", "")) not in ("192e", "192ost", "192°e"):
+    if not is_astra_192(raw.get("position", "")):
         raise ValueError("Andere oder unbekannte Orbitalposition")
     try:
         frequency = number(raw.get("frequency", ""))
@@ -166,6 +173,12 @@ def make_channel(raw: Dict[str, str]) -> dict:
         raise ValueError("Polarisation unbekannt")
     quality = raw.get("quality", "").strip().upper()
     kind_text = norm(raw.get("kind", ""))
+    provider = raw.get("provider", "")
+    # In the real export the column labelled "Provider" holds the service type.
+    if norm(provider) in ("tv", "radio", "hbbtv"):
+        kind_text, provider = kind_text or norm(provider), ""
+    if kind_text == "hbbtv":
+        raise ValueError("HbbTV-Dienst, kein TV- oder Radiosender")
     if kind_text in ("tv", "radio"):
         kind = kind_text
     elif norm(raw.get("genre", "")) == "radio":
@@ -176,7 +189,8 @@ def make_channel(raw: Dict[str, str]) -> dict:
         kind = "unknown"
     fta, conflict = classify_access(raw.get("access", ""), raw.get("encryption", ""))
     channel = {
-        "name": name, "kind": kind, "provider": raw.get("provider", ""),
+        "name": name, "kind": kind, "provider": provider,
+        "packages": split_list(raw.get("packages", "")),
         "genre": raw.get("genre", ""), "languages": split_list(raw.get("language", "")),
         "countries": split_list(raw.get("country", "")), "markets": split_list(raw.get("market", "")),
         "encryption": split_list(raw.get("encryption", "")), "access": raw.get("access", ""),
@@ -187,6 +201,54 @@ def make_channel(raw: Dict[str, str]) -> dict:
     }
     channel["id"] = channel_id(channel)
     return channel
+
+
+def add_channel(channels: Dict[str, dict], channel: dict) -> None:
+    """The source lists some channels once per package: combine, never overwrite."""
+    known = channels.get(channel["id"])
+    if not known:
+        channels[channel["id"]] = channel
+        return
+    for key in ("encryption", "packages", "countries", "markets", "languages"):
+        known[key] = list(dict.fromkeys(known[key] + channel[key]))
+    if known["fta"] != channel["fta"]:
+        known["fta"], known["conflict"] = None, True
+
+
+JSON_FIELDS = {"name": "title", "kind": "serviceType", "genre": "genre", "language": "language",
+               "position": "orbitalPosition", "encryption": "encryption", "quality": "qualityName",
+               "satellite": "satellite", "transponder": "transponderNumber", "polarization": "polarity",
+               "rate": "symbolRate", "frequency": "frequency", "access": "payModel", "codec": "encoding",
+               "country": "countries", "packages": "packages"}
+
+
+def catalog_json(data: bytes) -> Tuple[List[dict], List[dict]]:
+    """Import the channel list JSON that astra.de's own XLSX export is built from."""
+    try:
+        items = json.loads(data.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        raise ValueError("Keine gültige JSON-Datei") from None
+    if isinstance(items, dict):
+        items = list(items.values())
+    if (not isinstance(items, list) or not 0 < len(items) <= MAX_ROWS or not all(isinstance(i, dict) for i in items)
+            or not {"title", "orbitalPosition", "frequency"} <= items[0].keys()):
+        raise ValueError("Keine ASTRA-Senderliste im JSON-Format")
+    channels: Dict[str, dict] = {}
+    rejected: List[dict] = []
+    for index, item in enumerate(items, 1):
+        raw = {}
+        for key, source in JSON_FIELDS.items():
+            value = item.get(source)
+            if isinstance(value, list):
+                value = ", ".join(str(v) for v in value[:100])
+            raw[key] = "" if value is None else str(value).strip()[:500]
+        try:
+            channel = make_channel(raw)
+        except ValueError as error:
+            rejected.append({"row": index, "name": raw["name"], "reason": str(error)})
+            continue
+        add_channel(channels, channel)
+    return list(channels.values()), rejected
 
 
 def catalog(rows: Iterable[Dict[str, str]]) -> Tuple[List[dict], List[dict]]:
@@ -216,7 +278,7 @@ def catalog(rows: Iterable[Dict[str, str]]) -> Tuple[List[dict], List[dict]]:
         except ValueError as error:
             rejected.append({"row": index, "name": raw.get("name", ""), "reason": str(error)})
             continue
-        channels[channel["id"]] = channel
+        add_channel(channels, channel)
     if not mapping:
         raise ValueError("ASTRA-Spalten nicht erkannt")
     return list(channels.values()), rejected

@@ -20,10 +20,12 @@ Open http://127.0.0.1:8090. Work on a copy; never commit receiver data.
 The previous commands still work: `python3 app.py --directory DIR` and `python3 astra.py sender.xlsx --lamedb FILE [--fta-hd --german --bouquet]`.
 
 ## Data source
-Download the XLSX yourself from https://astra.de/tv-radio-mehr/senderuebersicht?layout=list&pager=no. The application never fetches from astra.de; see [ADR 0002](docs/adr/0002-astra-import.md). Do not redistribute the data.
+Save the list yourself in a browser; the application never fetches from astra.de ([ADR 0002](docs/adr/0002-astra-import.md)). Do not redistribute the data.
+- XLSX: button "XLSX Herunterladen" on https://astra.de/tv-radio-mehr/senderuebersicht?layout=list
+- JSON (recommended, includes countries of origin and packages): open https://astra.de/channel-finder/listing and save the page. This is the site's internal, undocumented interface and can change without notice.
 
 ## Limits you should know
-- Country of origin and target market exist only after importing detail pages or correcting a sender manually. Without that, D/A/CH filters return nothing rather than guessing.
+- Country of origin comes from the JSON list, detail pages or manual correction; the XLSX has none. Target market only from detail pages. Unknown values match no filter.
 - "Public broadcaster" is a name heuristic. HD+ is shown only when the data names HD+ as provider. Neither says anything about your card's entitlement.
 - Manual mapping offers only services on the same transponder.
 - Recording detection and reload need OpenWebif; without it you confirm and reload yourself.

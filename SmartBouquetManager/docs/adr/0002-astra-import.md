@@ -4,3 +4,6 @@ Die angezeigte Tabelle enthält Name, Sprache, Orb Pos., Verschlüsselungssystem
 
 ## Ergänzung 2026-12-04
 Die Nutzungsbedingungen (https://astra.de/nutzungsbedingungen-1, Text der SES S.A.) erlauben Nutzung ausschließlich zu privaten Zwecken, untersagen Weiterverarbeitung/Verteilung und Deep-Linking; das Impressum untersagt kommerzielle Weitergabe. Zu automatisierten Abrufen findet sich keine Aussage. Entscheidung: kein Netzwerkabruf von astra.de, nur vom Benutzer gespeicherte Dateien, keine Quelldaten im Repository. Ob die lokale Auswertung zulässig ist, ist nicht rechtlich geprüft. Der Importer sucht die Kopfzeile in den ersten 30 Zeilen, liest das erste Blatt laut Workbook und wertet leere oder widersprüchliche Zugangsangaben als unbekannt.
+
+## Ergänzung: echte Exportdatei geprüft (2026-12-04)
+Der Button „XLSX Herunterladen“ erzeugt die Datei im Browser (SheetJS) aus `/channel-finder/listing` (JSON). Beobachtet: 1567 Zeilen über mehrere Satelliten, Position als `19.20`, Spalte „Provider“ enthält `tv`/`radio`/`hbb tv`. Das JSON enthält zusätzlich `countries` und `packages`. Beides wird als manuell gespeicherte Datei importiert. Die Schnittstelle ist nicht dokumentiert; Stabilität ist nicht zugesichert.

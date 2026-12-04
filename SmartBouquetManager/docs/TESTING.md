@@ -9,7 +9,7 @@ CI runs `make test` on Python 3.9 and 3.13, the browser test and the package tes
 
 ## Data classes
 - **Synthetic:** every fixture in `tests/fixtures.py`. All automated results rest on these.
-- **Real data:** none used yet.
+- **Real data:** one manual import check of the astra.de export and JSON (2026-12-04); files not in git. No real lamedb.
 - **Hardware:** no test performed.
 
 Not covered: TLS handshake, live OpenAI, live GitHub release, OpenWebif responses, upgrade from an older package version, load.

@@ -1,4 +1,5 @@
 import io
+import json
 import unittest
 import zipfile
 
@@ -24,6 +25,33 @@ class ImportTests(unittest.TestCase):
                            row("blank", access="", encryption=""), row("pay", access="Paket", encryption="videoguard"))
         self.assertEqual([c["fta"] for c in channels], [None, None, None, False])
         self.assertTrue(channels[1]["conflict"])
+
+    def test_real_export_layout(self):
+        """Synthetic values in the layout observed in the real export on 2026-12-04."""
+        channels, rejected = load(row("A", position="19.20", provider="tv"), row("R", position="19.20", provider="radio", quality=""),
+                                  row("H", position="19.20", provider="hbb tv"), row("UK", position="28.20", provider="tv"))
+        self.assertEqual([(c["name"], c["kind"], c["provider"]) for c in channels], [("A", "tv", ""), ("R", "radio", "")])
+        self.assertEqual(len(rejected), 2)
+        for value, expected in (("19.2°E", True), ("19,2 Ost", True), ("19.20", True), ("19.2°W", False), ("1920", False)):
+            self.assertEqual(astra.is_astra_192(value), expected, value)
+
+    def test_json_list(self):
+        item = {"title": "A", "serviceType": "tv", "orbitalPosition": "19.20", "frequency": "11494", "symbolRate": "22000",
+                "polarity": "h", "qualityName": "hd", "payModel": "Paket", "encryption": ["videoguard"],
+                "countries": ["Österreich", "Deutschland"], "packages": ["hd+"]}
+        channels, rejected = astra.catalog_json(json.dumps([item, dict(item, orbitalPosition="5.00")]).encode())
+        self.assertEqual((len(channels), len(rejected)), (1, 1))
+        c = channels[0]
+        self.assertEqual((c["countries"], c["packages"], c["fta"]), (["Österreich", "Deutschland"], ["hd+"], False))
+        for bad in (b"[", b"[]", b"[1]", b'{"a": {}}'):
+            with self.assertRaises(ValueError):
+                astra.catalog_json(bad)
+
+    def test_repeated_listing_is_combined(self):
+        channels, _ = load(row("A", access="Paket", encryption="videoguard"), row("A", access="Paket", encryption="irdeto"))
+        self.assertEqual((len(channels), channels[0]["encryption"]), (1, ["videoguard", "irdeto"]))
+        channels, _ = load(row("A"), row("A", access="Paket", encryption="irdeto"))
+        self.assertEqual((channels[0]["fta"], channels[0]["conflict"]), (None, True))
 
     def test_rejections_are_reported(self):
         channels, rejected = load(row("ok"), row("other", position="13.0°E"), row("bad", frequency="x"))

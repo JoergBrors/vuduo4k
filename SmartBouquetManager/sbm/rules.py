@@ -55,7 +55,8 @@ def view(services: Dict[str, Service], channels: List[dict], matches: Dict[str, 
             fta = False  # the receiver has seen CA identifiers for this service
         elif fta and service.caids:
             fta = None  # sources contradict each other
-        hdplus = True if norm(provider) in ("hd+", "hdplus") or norm(service.provider) in ("hd+", "hdplus") else None
+        names = [provider, service.provider] + (c or {}).get("packages", [])
+        hdplus = True if {"hd+", "hdplus"} & {norm(n) for n in names} else None
         row = {
             "ref": ref, "name": service.name, "kind": service.kind, "provider": provider,
             "frequency": service.frequency, "polarization": service.polarization, "rate": service.rate,
