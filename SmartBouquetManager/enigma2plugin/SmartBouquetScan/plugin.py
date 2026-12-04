@@ -13,9 +13,14 @@ from Components.NimManager import nimmanager
 from enigma import (eDVBFrontendParameters, eDVBFrontendParametersSatellite, eDVBResourceManager,
                     eStreamServer, eTimer, iPlayableService)
 from Plugins.Plugin import PluginDescriptor
-from Plugins.SystemPlugins.AutoBouquetsMaker.scanner import dvbreader
 
 from .engine import Engine
+
+try:  # without the reader the plugin still loads, so that it can report why
+    from Plugins.SystemPlugins.AutoBouquetsMaker.scanner import dvbreader
+    READER_ERROR = None
+except Exception as error:
+    dvbreader, READER_ERROR = None, "dvbreader nicht ladbar: %r" % error
 
 DIRECTORY = "/etc/smartbouquetmanager/scan"
 ORBITAL = 192
@@ -154,9 +159,18 @@ class Runner:
         if event in (iPlayableService.evStart, iPlayableService.evEnd):
             self.engine.interrupt(time.time(), "Senderwechsel")
 
+    def report(self, now, reason):
+        """Make a failure visible in the web interface."""
+        try:
+            write_status(dict(self.engine.status(now), state="error", reason=reason[:300]))
+        except Exception as error:
+            print("[SmartBouquetScan] status:", repr(error))
+
     def tick(self):
         now = time.time()
         try:
+            if READER_ERROR:
+                raise RuntimeError(READER_ERROR)
             control = read_control()
             if control.get("id") == self.broken and self.broken is not None:
                 control = dict(control, command="abort")
@@ -169,6 +183,7 @@ class Runner:
             self.engine.release(requeue=False)
             self.engine.note(now, "Fehler, Auftrag beendet: %s" % type(error).__name__)
             print("[SmartBouquetScan]", repr(error))
+            self.report(now, repr(error))
         self.timer.start(500 if self.engine.handle else 3000, True)
 
 

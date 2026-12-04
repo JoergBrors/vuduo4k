@@ -15,6 +15,9 @@ Status: accepted, 2026-12-04. Not verified on hardware.
 - The application and the plugin exchange `control.json` and `status.json` in `<data>/scan`. No network port in the plugin.
 - Tuning parameters come from the receiver's `satellites.xml` only. The ASTRA catalogue decides which transponders are worth scanning.
 
+## Update 2026-12-05
+On the owner's receiver only two tuners are configured (Unicable), so the spare-tuner rule would block any scan while watching TV. The user may now allow the last free tuner (`scan_last_tuner`, default off); the risk below applies then. A failing plugin reports its error in `status.json`.
+
 ## Not covered
 NIT, PAT, PMT and EIT are not evaluated, so transponders missing from satellites.xml are not discovered. Found services are listed, not written to lamedb: no namespace or service reference is derived.
 

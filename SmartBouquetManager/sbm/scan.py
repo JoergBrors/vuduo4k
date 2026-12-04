@@ -102,7 +102,7 @@ class Control:
     def control(self) -> dict:
         return self._load("control.json")
 
-    def write(self, command: str, queue=None) -> dict:
+    def write(self, command: str, queue=None, last_tuner: bool = False) -> dict:
         if command not in COMMANDS:
             raise ValueError("Unbekannter Befehl")
         value = self.control()
@@ -111,6 +111,7 @@ class Control:
         elif not value.get("id"):
             raise ValueError("Kein Suchauftrag vorhanden")
         value["command"] = command
+        value["last_tuner"] = last_tuner
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         atomic_write(self.directory / "control.json", json.dumps(value).encode())
         return value

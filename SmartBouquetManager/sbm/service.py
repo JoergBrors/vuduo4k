@@ -24,7 +24,7 @@ from .store import Store
 
 SETTING_TYPES: Dict[str, type] = {"openai_model": str, "openai_daily_limit": int, "openai_max_output_tokens": int,
                  "openai_timeout": int, "astra_consent": bool, "astra_interval": str,
-                "scan_auto": bool}
+                "scan_auto": bool, "scan_last_tuner": bool}
 LIMITS: Dict[str, tuple] = {"openai_daily_limit": (0, 100), "openai_max_output_tokens": (256, 32000), "openai_timeout": (5, 180)}
 OVERRIDE_KEYS = ("countries", "markets", "languages", "tags", "genre", "quality", "public", "hdplus")
 
@@ -255,6 +255,9 @@ class App:
         return scan.targets(transponders, self.store.load("catalog")["channels"], self.matches(),
                             self.database().services.values())
 
+    def _last_tuner(self) -> bool:
+        return self.store.load("settings").get("scan_last_tuner") is True
+
     def scan_start(self, mode: str, keys=None) -> dict:
         """mode: missing (new or incomplete transponders), all, or selected."""
         available = self.scan_targets()
@@ -268,11 +271,11 @@ class App:
             raise ValueError("Unbekannte Auswahl")
         if not chosen:
             raise ValueError("Kein passender Transponder")
-        self.scanner.write("run", [t["params"] for t in chosen])
+        self.scanner.write("run", [t["params"] for t in chosen], self._last_tuner())
         return {"queued": len(chosen)}
 
     def scan_command(self, command: str) -> dict:
-        self.scanner.write("run" if command == "resume" else command)
+        self.scanner.write("run" if command == "resume" else command, last_tuner=self._last_tuner())
         return {"command": command}
 
     def scan_status(self) -> dict:
@@ -284,7 +287,7 @@ class App:
             reviewed = []
         installed = any((self.scan_plugin / name).is_file() for name in ("plugin.py", "plugin.pyc"))
         return dict(status, installed=installed, command=self.scanner.control().get("command"), results=reviewed,
-                    auto=self.store.load("settings").get("scan_auto") is True)
+                    auto=self.store.load("settings").get("scan_auto") is True, last_tuner=self._last_tuner())
 
     def export(self, bouquet_id: str):
         for item in self.store.load("bouquets")["items"]:

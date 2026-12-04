@@ -102,6 +102,8 @@
   <progress id="scanProgress" max="1" value="0"></progress>
   <p class="bar"><button type="button" id="scanMissing">Fehlende Transponder suchen</button><button type="button" id="scanAll">Alle durchsuchen</button>
     <button type="button" id="scanPause">Pause</button><button type="button" id="scanResume">Fortsetzen</button><button type="button" id="scanAbort">Abbrechen</button></p>
+  <p><label><input type="checkbox" id="scanLastTuner"> Auch den letzten freien Tuner verwenden (nötig bei nur zwei eingerichteten Tunern; Umschalten, Streaming oder eine Aufnahme können dann scheitern)</label></p>
+  <p class="muted">Gilt ab dem nächsten Start oder „Fortsetzen“.</p>
   <p><label><input type="checkbox" id="scanAuto"> Nach einer ASTRA-Aktualisierung fehlende Transponder automatisch suchen</label></p>
   <p class="bar"><select id="scanTarget" aria-label="Transponder"></select><button type="button" id="scanOne">Diesen Transponder suchen</button></p>
   <h2>Tuner</h2><ul id="tuners"></ul>

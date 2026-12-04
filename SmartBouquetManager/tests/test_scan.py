@@ -89,6 +89,11 @@ class EngineTests(unittest.TestCase):
         status = engine.Engine(box).tick(0, RUN)
         self.assertEqual((status["state"], box.held, box.tuned), ("waiting", set(), []))
 
+    def test_last_tuner_only_when_the_user_allows_it(self):
+        box = SimulatedBox(free=(1,))
+        status = engine.Engine(box).tick(0, dict(RUN, last_tuner=True))
+        self.assertEqual((status["state"], box.held), ("scanning", {1}))
+
     def test_activity_releases_immediately_and_resumes(self):
         box = SimulatedBox()
         e = engine.Engine(box)

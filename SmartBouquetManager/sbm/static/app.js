@@ -381,7 +381,7 @@ async function setKey(key) {
   $("apiKey").value = "";
 }
 
-const SCAN_STATE = {idle: "bereit", scanning: "sucht", waiting: "wartet", paused: "pausiert", done: "fertig"};
+const SCAN_STATE = {idle: "bereit", scanning: "sucht", waiting: "wartet", paused: "pausiert", done: "fertig", error: "Fehler im Plugin"};
 async function loadTargets() {
   try {
     const data = await api("scan/targets");
@@ -398,6 +398,7 @@ async function loadScan() {
     : s.installed ? "Plugin installiert, aber nicht aktiv: Oberfläche (GUI) ohne laufende Aufnahme neu starten"
       : "Zusatzpaket smartbouquetmanager-scan ist nicht installiert";
   $("scanAuto").checked = s.auto;
+  $("scanLastTuner").checked = s.last_tuner;
   const lines = [];
   if (s.state) lines.push("Zustand: " + (SCAN_STATE[s.state] || s.state) + (s.reason ? " – " + s.reason : ""));
   if (s.command) lines.push("Letzter Befehl: " + s.command + (s.plugin ? "" : " (wartet auf das Plugin)"));
@@ -702,6 +703,7 @@ $("scanOne").onclick = run(() => startScan("selected", [$("scanTarget").value]))
 for (const [id, command] of [["scanPause", "pause"], ["scanResume", "resume"], ["scanAbort", "abort"]]) {
   $(id).onclick = run(async () => { await api("scan/command", {command}); await loadScan(); });
 }
+$("scanLastTuner").onchange = run(() => api("settings", {scan_last_tuner: $("scanLastTuner").checked}));
 $("scanAuto").onchange = run(() => api("settings", {scan_auto: $("scanAuto").checked}));
 // not through run(): a background refresh must not wipe the message line
 setInterval(() => { if ($("scan").classList.contains("active") && !document.hidden) loadScan().catch((e) => say(e.message, true)); }, 3000);

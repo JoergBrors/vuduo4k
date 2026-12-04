@@ -26,6 +26,7 @@ class Engine:
         self.state, self.reason = "idle", ""
         self.phase, self.since, self.not_before = "", 0.0, 0.0
         self.signal, self.sections = {}, {}
+        self.last_tuner = False  # the user allows scanning without a second free tuner
 
     def note(self, now, text):
         self.log = (self.log + [{"time": int(now), "text": text}])[-MAX_LOG:]
@@ -59,6 +60,7 @@ class Engine:
 
     def tick(self, now, control):
         command = control.get("command")
+        self.last_tuner = control.get("last_tuner") is True
         if command in ("run", "pause"):
             self._load(now, control)
         if command == "abort" and control.get("id") == self.job:
@@ -95,10 +97,11 @@ class Engine:
                     spare = self.adapter.allocate(other)
                     if spare:
                         break
-            if not spare:
+            if not spare and not self.last_tuner:
                 handle.close()
                 break
-            spare.close()
+            if spare:
+                spare.close()
             self.handle, self.slot, self.current = handle, slot, self.queue.pop(0)
             try:
                 handle.tune(self.current)
