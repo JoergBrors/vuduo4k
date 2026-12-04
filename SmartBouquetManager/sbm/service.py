@@ -385,11 +385,12 @@ class App:
         profile = planner.clean_profile(raw)
         self.store.save("profile", profile)
         wish = profile["wish"].strip()
+        profile = planner.locate(profile)
         if use_ai:
             if consent is not True:
                 raise ValueError("Einwilligung zur Übertragung an OpenAI fehlt")
         elif wish:
-            profile = planner.from_text(wish, profile)
+            profile = planner.locate(planner.from_text(wish, profile))
         if use_ai and planner.from_text(wish, profile)["hdplus"]:
             profile = dict(profile, hdplus=True)  # an entitlement named in the wish also counts with AI
         rows = self.rows()
@@ -409,6 +410,12 @@ class App:
         answer = assistant.run(self.store, prompt, ranked, profile, self.api_key(), self.assist_send)
         result = planner.finish(answer.pop("plan"), rows, pool, blocked, profile, kept, "ai")
         return dict(result, ai=answer)
+
+    def sort_habitual(self, refs, raw) -> dict:
+        if not isinstance(refs, list) or len(refs) > 5000 or not all(isinstance(r, str) for r in refs):
+            raise ValueError("Ungültige Senderliste")
+        profile = planner.locate(planner.clean_profile(raw))
+        return {"refs": planner.habitual_sort({r["ref"]: r for r in self.rows()}, refs, profile)}
 
     def diagnostics(self) -> dict:
         usage = shutil.disk_usage(str(self.store.directory))

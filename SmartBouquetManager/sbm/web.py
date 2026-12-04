@@ -137,6 +137,7 @@ POST_ROUTES = {
     "/api/v1/plans": lambda app, b: app.plan(),
     "/api/v1/apply": lambda app, b: app.apply(b.get("plan_id"), b.get("approved"), b.get("no_recording")),
     "/api/v1/restore": lambda app, b: app.restore(b.get("backup_id"), b.get("approved"), b.get("no_recording"), b.get("force")),
+    "/api/v1/bouquets/sort": lambda app, b: app.sort_habitual(b.get("refs"), b.get("profile")),
     "/api/v1/planner": lambda app, b: app.plan_bouquets(b.get("profile"), b.get("ai") is True, b.get("consent")),
     "/api/v1/settings": lambda app, b: app.save_settings(b),
     "/api/v1/openai-models": lambda app, b: app.models(),

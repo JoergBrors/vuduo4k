@@ -101,6 +101,8 @@ def scenario(page, url: str, root: Path, app) -> None:
     page.eval_on_selector("#entries", "list => list.scrollIntoView({block: 'center'})")  # both ends visible
     page.drag_and_drop("#entries li:nth-child(1)", "#entries li:nth-child(2)")
     assert "Eins" in first(), first()
+    page.click("#sortHabit")
+    until(lambda: page.inner_text("#message").startswith("Nach Region"))
     page.click("#save")
     until(lambda: page.inner_text("#dirty") == "")
     tab("apply")

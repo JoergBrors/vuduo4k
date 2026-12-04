@@ -55,9 +55,10 @@ def from_text(text: str, profile: dict) -> dict:
         found["country"] = "AT"
     elif "schweiz" in low:
         found["country"] = "CH"
-    for word, state in k.STATE_WORDS.items():
+    # a named town counts before the state: "Düsseldorf in NRW" means the Düsseldorf edition
+    for word in sorted(k.STATE_WORDS, key=lambda w: w not in k.CITY_VARIANT):
         if re.search(r"\b" + re.escape(word), low):
-            found["country"], found["state"] = "DE", state
+            found["country"], found["state"] = "DE", k.STATE_WORDS[word]
             found["city"] = k.CITY_VARIANT.get(word, "")
             break
     year = re.search(r"\b(?:um |anno )?(19[789]0|20[012]0|2000)(?:er)?", low)
@@ -78,6 +79,50 @@ def from_text(text: str, profile: dict) -> dict:
 def quality_rank(quality: str, profile: dict) -> int:
     order = QUALITY_ORDERS[profile["quality"]]
     return order.index(quality) if quality in order else len(order)
+
+
+def locate(profile: dict) -> dict:
+    """Town and state named in the town field or in the wish; the town selects the local edition."""
+    for text in (profile["city"], profile["wish"]):
+        if text.strip():
+            found = from_text(text, dict(profile, city=""))
+            if found["city"] and profile["state"] in ("", found["state"]):
+                return dict(profile, country="DE", state=found["state"], city=found["city"])
+    return dict(profile, city=profile["city"].strip().casefold())
+
+
+def habitual_sort(rows: dict, refs: list, profile: dict) -> list:
+    """Order services the habitual way. The third programmes stay together; unknown ones keep their order."""
+    order = [family for family, _ in era_order(profile)]
+    home = k.REGIONS.get(profile["state"], ("",))[0]
+    others = next((n for n, family in enumerate(order) if family in k.THIRDS and family != home), len(order))
+    info = {}
+    for position, ref in enumerate(refs):
+        row = rows.get(ref)
+        key, family, variant = programme(row["name"]) if row else ("", "", [])
+        slot = next((n for n, wanted in enumerate(order) if wanted in (family, key)), None)
+        if row and slot is not None:
+            rank = (_variant_rank(variant, family, profile), quality_rank(row["quality"], profile), norm(row["name"]))
+            info[ref] = (slot, family or key, rank, position)
+    best: dict = {}
+    for ref, (_, family, rank, _) in info.items():
+        if family not in best or rank < info[best[family]][2]:
+            best[family] = ref
+
+    def sort_key(item):
+        position, ref = item
+        if ref not in info:
+            return (2, 0, 0, (), position)
+        slot, family, rank, _ = info[ref]
+        if best[family] == ref:
+            return (0, slot, 0, (), position)
+        if family == home:  # further editions of the own third programme open the block of the others
+            return (0, others, -1, rank, position)
+        if family in k.THIRDS:  # editions of another third programme stay next to it
+            return (0, slot, 1, rank, position)
+        return (1, slot, 0, rank, position)
+
+    return [ref for _, ref in sorted(enumerate(refs), key=sort_key)]
 
 
 def programme(name: str):

@@ -454,7 +454,7 @@ async function loadPlanner() {
 
 function readProfile() {
   const f = $("planner").elements, profile = {wish: $("wish").value};
-  for (const key of ["country", "state", "era", "scope", "quality", "keep_bouquet"]) profile[key] = f[key].value;
+  for (const key of ["country", "state", "city", "era", "scope", "quality", "keep_bouquet"]) profile[key] = f[key].value;
   for (const key of ["hdplus", "paytv", "regional", "dedupe", "group_all"]) profile[key] = f[key].checked;
   for (const key of ["max_channels", "keep_first"]) profile[key] = Number(f[key].value || 0);
   for (const key of LINE_FIELDS) profile[key] = f[key].value.split("\n").map((v) => v.trim()).filter(Boolean);
@@ -629,6 +629,14 @@ $("doApply").onclick = run(async () => {
   const r = await api("apply", {plan_id: plan.id, approved: true, no_recording: $("noRecording").checked});
   await loadBackups();
   say("Übernommen, Backup " + r.backup + (r.reloaded ? ". Senderlisten neu geladen." : ". Bitte Senderlisten am Receiver neu laden."));
+});
+$("sortHabit").onclick = run(async () => {
+  const bouquet = current();
+  if (!bouquet) return;
+  await loadPlanner();
+  bouquet.refs = (await api("bouquets/sort", {refs: bouquet.refs, profile: readProfile()})).refs;
+  changed();
+  say("Nach Region und Jahrzehnt aus dem Assistenten sortiert. Noch nicht gespeichert.");
 });
 $("planLocal").onclick = run(() => makeProposal(false));
 $("planAi").onclick = run(() => makeProposal(true));

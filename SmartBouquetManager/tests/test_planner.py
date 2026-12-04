@@ -74,6 +74,25 @@ class RequestExamples(unittest.TestCase):
         self.assertIn("KiKA HD", names(result, 2))
         self.assertEqual(len(names(result)), len(set(names(result))))
 
+    def test_town_selects_the_local_edition_also_for_ai(self):
+        for text in ("Ich komme aus Düsseldorf", "Düsseldorf in NRW", "aus NRW, genauer Düsseldorf"):
+            profile = planner.locate(planner.clean_profile({"wish": text}))
+            self.assertEqual((profile["state"], profile["city"]), ("NW", "düsseldorf"), text)
+        profile = planner.locate(planner.clean_profile({"state": "NW", "city": "Düsseldorf"}))
+        pool = planner.candidates(ROWS, profile)[0]
+        self.assertEqual([e["name"] for e in pool if e["family"] == "wdr"], ["WDR HD Düsseldorf"])
+
+    def test_habitual_sort_keeps_third_programmes_together(self):
+        rows = {r["ref"]: r for r in ROWS}
+        by_name = sorted(rows, key=lambda ref: rows[ref]["name"])
+        profile = planner.locate(planner.clean_profile({"wish": "Düsseldorf", "era": "1980", "state": "NW"}))
+        result = [rows[ref]["name"] for ref in planner.habitual_sort(rows, by_name, profile)]
+        self.assertEqual(result[:3], ["Das Erste HD", "ZDF HD", "WDR HD Düsseldorf"])
+        self.assertEqual(result[3], "WDR HD Köln")
+        thirds = [n for n, name in enumerate(result) if planner.programme(name)[1] in k.THIRDS]
+        self.assertEqual(thirds, list(range(thirds[0], thirds[0] + len(thirds))))
+        self.assertEqual(sorted(result), sorted(r["name"] for r in ROWS))
+
     def test_better_picture_quality_first(self):
         result = plan(hdplus=True, themes=["news"], scope="all")
         self.assertIn("RTL HD", names(result))
