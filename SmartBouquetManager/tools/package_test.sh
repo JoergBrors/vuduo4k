@@ -6,8 +6,10 @@ cd "$(dirname "$0")/.."
 docker run --rm --platform linux/amd64 -v "$PWD/dist:/pkg:ro" openwrt/rootfs:x86-64-23.05.5 /bin/sh -c '
 set -eu
 mkdir -p /var/lock /var/run
-opkg update >/dev/null
-opkg install python3 >/dev/null
+# The public package feed fails intermittently: retry downloads only.
+retry() { for n in 1 2 3 4 5; do "$@" >/dev/null && return 0; sleep $((n * 10)); done; return 1; }
+retry opkg update
+retry opkg install python3
 opkg install /pkg/smartbouquetmanager.ipk
 smartbouquetmanager check
 mkdir -p /etc/enigma2
