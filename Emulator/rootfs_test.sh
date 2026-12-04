@@ -39,6 +39,8 @@ python3 /rootfs_deps.py
 
 step "service integration"
 ls /etc/rc3.d/S*smartbouquetmanager
+# SysVinit: stop links for halt and reboot, and a start through the boot link.
+ls /etc/rc0.d/K*smartbouquetmanager /etc/rc6.d/K*smartbouquetmanager
 test "$(stat -c %a /etc/smartbouquetmanager)" = 700
 test "$(stat -c %a /etc/init.d/smartbouquetmanager)" = 755
 printf 'eDVB services /4/\ntransponders\nend\nservices\nend\n' >/etc/enigma2/lamedb
@@ -47,6 +49,12 @@ printf 'eDVB services /4/\ntransponders\nend\nservices\nend\n' >/etc/enigma2/lam
 ready
 wget -qO- http://127.0.0.1:8090/api/v1/diagnostics; echo
 
+step "autostart through the rc links"
+/etc/rc6.d/K*smartbouquetmanager stop
+if health 2>/dev/null; then echo "stop link did not stop" >&2; exit 1; fi
+/etc/rc3.d/S*smartbouquetmanager start
+ready
+
 step "reinstall keeps configuration"
 echo keep >/etc/smartbouquetmanager/user-data
 echo "# edited" >>/etc/default/smartbouquetmanager
@@ -54,6 +62,17 @@ opkg install --force-reinstall /pkg/smartbouquetmanager.ipk
 grep -q "# edited" /etc/default/smartbouquetmanager
 /etc/init.d/smartbouquetmanager status
 ready
+
+step "upgrade keeps configuration and restarts"
+old_pid=$(cat /var/run/smartbouquetmanager.pid)
+opkg install /upgrade/smartbouquetmanager.ipk
+opkg status smartbouquetmanager | grep -q "^Version: .*+upgradetest"
+grep -q "# edited" /etc/default/smartbouquetmanager
+test -f /etc/smartbouquetmanager/user-data
+ls /etc/rc3.d/S*smartbouquetmanager
+/etc/init.d/smartbouquetmanager status
+ready
+test "$(cat /var/run/smartbouquetmanager.pid)" != "$old_pid"
 
 step "remove"
 opkg remove smartbouquetmanager

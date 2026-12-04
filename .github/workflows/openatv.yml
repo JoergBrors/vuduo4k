@@ -6,31 +6,24 @@ on:
       - 'SmartBouquetManager/sbm/**'
       - 'SmartBouquetManager/tests/**'
       - 'SmartBouquetManager/packaging/**'
-      - 'SmartBouquetManager/meta-smartbouquet/**'
-      - 'SmartBouquetManager/docker/**'
-      - 'SmartBouquetManager/tools/bitbake*'
       - 'Emulator/**'
       - 'Makefile'
+      - 'SmartBouquetManager/app.py'
+      - 'SmartBouquetManager/astra.py'
       - '.github/workflows/openatv.yml'
   pull_request:
     paths:
       - 'SmartBouquetManager/sbm/**'
       - 'SmartBouquetManager/tests/**'
       - 'SmartBouquetManager/packaging/**'
-      - 'SmartBouquetManager/meta-smartbouquet/**'
-      - 'SmartBouquetManager/docker/**'
-      - 'SmartBouquetManager/tools/bitbake*'
       - 'Emulator/**'
       - 'Makefile'
+      - 'SmartBouquetManager/app.py'
+      - 'SmartBouquetManager/astra.py'
       - '.github/workflows/openatv.yml'
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:
-    inputs:
-      full_bitbake:
-        description: Build the complete IPK with BitBake (hours without cache)
-        type: boolean
-        default: false
   workflow_call:
 permissions:
   contents: read
@@ -51,14 +44,3 @@ jobs:
       - run: make package-test
       - run: make arm-test
       - run: make emulator-test
-  bitbake:
-    name: BitBake (meta-smartbouquet)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 350
-    steps:
-      - uses: actions/checkout@v7
-      - run: ${{ inputs.full_bitbake && 'make bitbake-package' || 'sh SmartBouquetManager/tools/bitbake.sh install' }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: bitbake-output
-          path: SmartBouquetManager/build-bitbake/

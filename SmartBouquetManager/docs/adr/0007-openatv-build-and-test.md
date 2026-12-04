@@ -1,5 +1,5 @@
 # ADR 0007 – OpenATV-conformant build, packaging and test architecture
-Status: accepted. Date: 2026-12-04. Replaces the OpenWrt package test.
+Status: accepted, **partly superseded by [ADR 0009](0009-remove-bitbake.md)** (decision 4 and all BitBake statements). Date: 2026-12-04. Replaces the OpenWrt package test.
 
 ## Context
 The OpenWrt 23.05.5 container failed repeatedly on its public package feed, and it was not the target. Worse, it hid two facts about OpenATV 8.0.1: `Depends: python3` is satisfiable on OpenWrt but by nothing on OpenATV (the package could not be installed there), and official packages use an `ar` container, not the gzip tar we built.

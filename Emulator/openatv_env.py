@@ -83,9 +83,28 @@ def import_image() -> str:
 
 
 def test(package_dir: Path) -> int:
-    """Install, run, upgrade and remove the IPK with the image's own opkg, offline."""
+    """Install, run, reinstall, upgrade and remove the IPK with the image's own opkg, offline."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as upgrade:
+        build_upgrade(Path(upgrade))
+        return run_rootfs_test(package_dir, Path(upgrade))
+
+
+def build_upgrade(output: Path) -> None:
+    """Same sources with a higher version number, only to exercise `opkg` upgrades."""
+    sys.path.insert(0, str(APP / "packaging"))
+    sys.path.insert(0, str(APP))
+    sys.dont_write_bytecode = True
+    import build
+    from sbm import __version__
+    build.build(output, __version__ + "+upgradetest")
+    output.chmod(0o755)
+
+
+def run_rootfs_test(package_dir: Path, upgrade_dir: Path) -> int:
     command = ["docker", "run", "--rm", "--network", "none", "--platform", lock()["platform"],
                "-v", f"{package_dir.resolve()}:/pkg:ro",
+               "-v", f"{upgrade_dir.resolve()}:/upgrade:ro",
                "-v", f"{HERE / 'rootfs_test.sh'}:/rootfs_test.sh:ro",
                "-v", f"{HERE / 'rootfs_deps.py'}:/rootfs_deps.py:ro",
                import_image(), "/bin/sh", "/rootfs_test.sh"]

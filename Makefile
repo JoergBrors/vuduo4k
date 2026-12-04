@@ -7,12 +7,12 @@ HAVE_PLAYWRIGHT = $(PY) -c 'import playwright' 2>/dev/null
 
 .PHONY: help setup run stop status test unit lint privacy browser-test integration-test data-check \
         package package-validate package-test arm-test emulator-start emulator-stop emulator-test \
-        bitbake-parse bitbake-package check check-all clean
+        check check-all clean
 
 help:
 	@echo "setup run stop status | test unit integration-test browser-test lint check check-all"
 	@echo "package package-validate package-test | arm-test emulator-start emulator-stop emulator-test"
-	@echo "bitbake-parse bitbake-package data-check clean"
+	@echo "data-check clean"
 
 setup:
 	python3 -m venv $(VENV)
@@ -60,17 +60,12 @@ emulator-test:
 	SBM_SYNTHETIC=1 $(MAKE) emulator-start
 	$(EMU) smoke; status=$$?; $(EMU) stop; exit $$status
 
-bitbake-parse:
-	sh $(APP)/tools/bitbake.sh parse
-bitbake-package:
-	sh $(APP)/tools/bitbake.sh package
-
 # Everything that runs without Docker. Missing tools are reported, not hidden.
 check: privacy lint test package-validate
 	@if $(HAVE_PLAYWRIGHT); then $(MAKE) browser-test; else echo "ÜBERSPRUNGEN: browser-test (make setup)"; fi
-	@echo "CHECK-OK (ohne Docker-Tests: package-test, arm-test, emulator-test, bitbake-*)"
-# Adds the Docker based platform tests (BitBake excluded).
+	@echo "CHECK-OK (ohne Docker-Tests: package-test, arm-test, emulator-test)"
+# Adds the Docker based platform tests.
 check-all: check package-test arm-test emulator-test
 
 clean:
-	rm -rf $(APP)/dist $(APP)/build-bitbake .devrun
+	rm -rf $(APP)/dist .devrun

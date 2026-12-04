@@ -15,7 +15,7 @@ Installation: [INSTALL.md](INSTALL.md). Log: `/tmp/smartbouquetmanager.log` (res
 - The 20 newest backups are kept.
 
 ## Build
-`make package-validate` creates and checks `dist/smartbouquetmanager.ipk` and `SHA256SUMS`, byte-identical for identical sources (`SOURCE_DATE_EPOCH` sets timestamps). CI artifacts are not releases, and an artifact can exist although the platform test failed: check the `OpenATV` workflow before using it.
+`packaging/build.py` is the only builder. `make package-validate` creates and checks `dist/smartbouquetmanager.ipk` and `SHA256SUMS`, byte-identical for identical sources (`SOURCE_DATE_EPOCH` sets timestamps). CI artifacts are not releases, and an artifact can exist although the platform test failed: check the `OpenATV` workflow before using it.
 
 ## Hardware-in-the-loop
 `python3 tools/hil.py probe root@RECEIVER` reads model, version, missing dependencies, disk, recording state. `install ... --approve-install` additionally asks for the host name, refuses during recordings or unknown state, and verifies the checksum on the receiver. Use only with approval and a backup.

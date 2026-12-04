@@ -1,6 +1,5 @@
 import hashlib
 import importlib.util
-import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,7 +7,6 @@ from pathlib import Path
 from sbm import __version__
 
 ROOT = Path(__file__).resolve().parent.parent
-RECIPE = ROOT / "meta-smartbouquet" / "recipes-smartbouquet" / "smartbouquetmanager" / "smartbouquetmanager.bb"
 
 
 def load(name):
@@ -19,11 +17,6 @@ def load(name):
 
 
 build, validate_ipk = load("build"), load("validate_ipk")
-
-
-def control_depends():
-    line = re.search(r"^Depends: (.*)$", (ROOT / "packaging/control/control").read_text(), re.M).group(1)
-    return {d.strip() for d in line.split(",")}
 
 
 class PackageTests(unittest.TestCase):
@@ -64,11 +57,15 @@ class PackageTests(unittest.TestCase):
             validate_ipk.validate(self.package)
 
 
-class RecipeConsistencyTests(unittest.TestCase):
-    def test_recipe_matches_package(self):
-        text = RECIPE.read_text()
-        block = re.search(r'RDEPENDS:\$\{PN\} = "(.*?)"', text, re.S).group(1)
-        self.assertEqual({d for d in block.replace("\\", " ").split()}, control_depends())
-        self.assertIn(f'PV = "{__version__}"', text)
-        self.assertRegex(text, r'SRCREV = "[0-9a-f]{40}"')
-        self.assertIn("inherit allarch", text)
+class TargetScriptTests(unittest.TestCase):
+    def test_scripts_avoid_missing_tools(self):
+        """The OpenATV image has no `install` command."""
+        scripts = [ROOT / "packaging" / "control" / n for n in ("postinst", "prerm", "postrm")]
+        for path in scripts + list((ROOT / "packaging" / "files").iterdir()):
+            self.assertNotRegex(path.read_text(), r"(?m)^\s*install\s", path.name)
+
+    def test_version_override(self):
+        with tempfile.TemporaryDirectory() as temp:
+            members = validate_ipk.ar_members(build.build(Path(temp), "9.9").read_bytes())
+        control = validate_ipk.tar_members(members["control.tar.gz"])["control"][1].decode()
+        self.assertEqual(validate_ipk.control_fields(control)["Version"], "9.9")

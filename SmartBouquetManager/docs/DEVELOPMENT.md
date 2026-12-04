@@ -25,8 +25,8 @@ Ports can be changed with `SBM_PORT` (default 8090) and `SBM_EMULATOR_PORT` (def
 `make emulator-start` installs the built IPK in the OpenATV rootfs and serves it on http://127.0.0.1:8091; the password is in `.devrun/emulator.password`. `make emulator-stop` removes the container. The first run downloads the 177 MB image to `~/.cache/smartbouquetmanager`. Limits: [ADR 0008](adr/0008-local-development-environment.md).
 
 ## Source layout
-`SmartBouquetManager/`: `sbm/` application, `packaging/`, `meta-smartbouquet/` OE layer, `docker/`, `tools/`, `tests/`. Root: `Emulator/`, `tools/`, `local-data/`. Version lives in `sbm/__init__.py` and `PV` in the recipe; a test keeps version and dependencies equal.
+`SmartBouquetManager/`: `sbm/` application, `packaging/`, `tools/`, `tests/`. Root: `Emulator/`, `tools/`, `local-data/`. The version lives in `sbm/__init__.py`. Packages are built by `packaging/build.py` ([ADR 0009](adr/0009-remove-bitbake.md)).
 
-New imports may need another `python3-*` dependency: `make package-test` fails if so; update `packaging/control/control` and the recipe. The recipe's `SRCREV` pins a pushed commit; update it for every release. Local BitBake builds use the working tree instead.
+New imports may need another `python3-*` dependency: `make package-test` fails if so; update `packaging/control/control`.
 
 Preserve SettingCheck. Never commit receiver data, source data or keys. No tag or release without approval.

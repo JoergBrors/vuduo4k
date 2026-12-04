@@ -181,24 +181,6 @@
       "problemMatcher": []
     },
     {
-      "label": "sbm: bitbake-parse",
-      "type": "shell",
-      "command": "make bitbake-parse",
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "sbm: bitbake-package",
-      "type": "shell",
-      "command": "make bitbake-package",
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "problemMatcher": []
-    },
-    {
       "label": "sbm: prepare",
       "type": "shell",
       "command": "\"${command:python.interpreterPath}\" tools/devenv.py prepare",

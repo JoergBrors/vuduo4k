@@ -2,6 +2,7 @@
 Independent tools for the original VU+ Duo 4K (duo4k, not duo4kse) and OpenATV.
 - [Smart Bouquet Manager](SmartBouquetManager/README.md): web UI for ASTRA import, matching, bouquet editing and reversible apply.
 - [Emulator](Emulator/openatv_env.py): OpenATV ARM32 test environment.
+- Packages are built directly (no BitBake): `make package-validate`.
 - [SettingCheck](SettingCheck/): existing PowerShell setup reporting.
 - [Agent instructions](AGENTS.md)
 - [Development handover](SmartBouquetManager/docs/HANDOVER.md)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible IPK build with SHA256SUMS.
 
-Container layout as produced by OpenEmbedded and found in the OpenATV feeds:
+Container layout as found in the OpenATV feeds:
 an `ar` archive with debian-binary, control.tar.gz and data.tar.gz.
 """
 import gzip
@@ -72,9 +72,9 @@ def data_entries():
     yield f"usr/bin/{NAME}", 0o755, (files / "launcher").read_bytes()
 
 
-def build(output: Path) -> Path:
+def build(output: Path, version: str = __version__) -> Path:
     control = ROOT / "packaging" / "control"
-    meta = [("control", 0o644, (control / "control").read_text().replace("@VERSION@", __version__).encode()),
+    meta = [("control", 0o644, (control / "control").read_text().replace("@VERSION@", version).encode()),
             ("conffiles", 0o644, (control / "conffiles").read_bytes())]
     meta += [(n, 0o755, (control / n).read_bytes()) for n in ("postinst", "prerm", "postrm")]
     package = ar_archive([("debian-binary", b"2.0\n"), ("control.tar.gz", archive(meta)),
