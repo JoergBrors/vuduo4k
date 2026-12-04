@@ -3,8 +3,8 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 
 | Area | State | Evidence |
 |---|---|---|
-| lamedb v4/v5 | implemented | synthetic fixtures, format checked against openatv/enigma2 `lib/dvb/db.cpp`; no real file yet |
-| ASTRA XLSX and JSON import | implemented | synthetic tests; real export and JSON of 2026-12-04 imported locally: 844 channels (712 TV, 132 radio), 700 rows rejected (699 other satellites, 1 HbbTV), repeated listings combined. Not matched against a real lamedb |
+| lamedb v4/v5 | implemented | synthetic fixtures; one real v4 file parsed locally (429 services on 19.2E, 59 transponders, none malformed); real v5 untested |
+| ASTRA XLSX and JSON import | implemented | synthetic tests; real export and JSON of 2026-12-04 imported locally: 844 channels (712 TV, 132 radio), 700 rows rejected (699 other satellites, 1 HbbTV), repeated listings combined. matched against one real lamedb: 187 of 844 catalogue entries (187 of 429 receiver services), none ambiguous; the rest mostly differ in name or are absent from the receiver list |
 | Detail page import | implemented, fragile | synthetic HTML only; real markup unverified |
 | Matching, aliases, manual mapping | implemented | synthetic; aliases have no UI (edit `aliases.json`) |
 | Filters and rules | implemented | synthetic; countries from the JSON list; markets from detail pages or overrides |
@@ -20,6 +20,6 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 
 ## Needed from the owner
 1. One saved channel detail page (outside git).
-2. A copy of the receiver's `lamedb`, `lamedb5`, `bouquets.tv`, `bouquets.radio` (outside git).
+2. `bouquets.tv`, `bouquets.radio` (and `lamedb5` if present), outside git. `lamedb` received.
 3. From the receiver: `python3 --version`, `opkg print-architecture`, `opkg list-installed | grep python3`.
 4. Approval before any installation or release.

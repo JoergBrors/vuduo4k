@@ -46,6 +46,12 @@ class MatchingTests(Base):
         two = self.load(row("Test Eins HD"), row("Test Eins HD", quality="sd"))
         self.assertEqual({r["status"] for r in Matcher(self.services).match_all(two).values()}, {"ambiguous"})
 
+    def test_quality_suffix_is_second_tier(self):
+        matcher = Matcher(self.services)
+        self.assertEqual(matcher.match(self.load(row("Test Eins"))[0])["reference"], fixtures.REF_ONE)
+        for quality in ("sd", "uhd", ""):
+            self.assertEqual(matcher.match(self.load(row("Test Eins", quality=quality))[0])["status"], "unmatched")
+
     def test_plus_is_significant(self):
         self.assertEqual(Matcher(self.services).match(self.load(row("Test Eins+ HD"))[0])["status"], "unmatched")
 

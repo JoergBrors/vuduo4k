@@ -41,7 +41,7 @@ sequenceDiagram
 ## Data
 - Channel: name, kind, provider, genre, languages, countries, markets, encryption, access, `fta` (true/false/unknown), conflict flag, quality, tuning.
 - Service: reference, SID/TSID/ONID/namespace, type, provider, CAIDs, tuning. References come only from lamedb.
-- Match: matched / ambiguous / unmatched / reviewed. Tolerance ±2 MHz, ±5 ksym/s, equal polarization and normalized name.
+- Match: matched / ambiguous / unmatched / reviewed. Tolerance ±2 MHz, ±5 ksym/s, equal polarization and normalized name. If no exact name exists, a trailing `HD`/`UHD` word equal to the channel quality is ignored on the receiver name.
 - State files: `catalog`, `bouquets` (with revision), `mappings`, `aliases`, `overrides`, `settings`, `auth`, `usage`; `backups/<id>/`.
 
 Only `userbouquet.sbm_*` files and their index lines are managed. No dependency on OpenWebif or MediaStudio.

@@ -8,6 +8,14 @@ FREQUENCY_TOLERANCE = 2  # MHz
 RATE_TOLERANCE = 5  # ksym/s
 
 
+def _without_quality(name: str, quality: str) -> Optional[str]:
+    """Normalized name without a trailing HD/UHD word equal to the channel's quality."""
+    words = name.split()
+    if quality in ("HD", "UHD") and len(words) > 1 and words[-1].upper() == quality:
+        return norm(" ".join(words[:-1]))
+    return None
+
+
 class Matcher:
     def __init__(self, services: Dict[str, Service], aliases: Optional[Dict[str, List[str]]] = None,
                  mappings: Optional[Dict[str, str]] = None):
@@ -40,6 +48,9 @@ class Matcher:
         names = {name} | self.aliases.get(name, set())
         nearby = self.same_transponder(channel)
         candidates = sorted(s.ref for s in nearby if norm(s.name) in names)
+        if not candidates:
+            # Second tier: the receiver appends the quality ("3sat HD"), the source does not.
+            candidates = sorted(s.ref for s in nearby if _without_quality(s.name, channel.get("quality", "")) in names)
         status = "matched" if len(candidates) == 1 else "ambiguous" if candidates else "unmatched"
         return {
             "status": status,
