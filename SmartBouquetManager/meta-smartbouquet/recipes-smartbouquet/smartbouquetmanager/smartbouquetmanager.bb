@@ -7,7 +7,7 @@ LIC_FILES_CHKSUM = "file://SmartBouquetManager/packaging/LICENSE.CLOSED;md5=a3fd
 
 PV = "0.2.0"
 PR = "r0"
-SRCREV = "3d1d92184de93e96d55b58d8b405bf98f535e47d"
+SRCREV = "3f6b20d629c96428a2b3a06a2cdec5bd3e5df59d"
 SRC_URI = "git://github.com/JoergBrors/vuduo4k.git;protocol=https;nobranch=1"
 
 # Pure Python and shell: one package for all architectures.
