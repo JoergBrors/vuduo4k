@@ -6,5 +6,7 @@ INTEGRATION = {"test_web", "test_apply", "test_receiver_contract"}
 
 def pytest_collection_modifyitems(items):
     for item in items:
+        if item.module.__name__.rsplit(".", 1)[-1] == "test_browser":
+            item.add_marker(pytest.mark.browser)
         if item.module.__name__.rsplit(".", 1)[-1] in INTEGRATION:
             item.add_marker(pytest.mark.integration)

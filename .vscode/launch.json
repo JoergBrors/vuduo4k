@@ -1,0 +1,61 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: Server (lokale Daten)",
+      "module": "sbm",
+      "args": [
+        "--directory",
+        "${workspaceFolder}/.devrun/enigma2",
+        "--data",
+        "${workspaceFolder}/.devrun/state",
+        "--port",
+        "8090",
+        "--no-openwebif"
+      ],
+      "preLaunchTask": "sbm: prepare"
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: Server (synthetische Daten)",
+      "module": "sbm",
+      "args": [
+        "--directory",
+        "${workspaceFolder}/.devrun/enigma2",
+        "--data",
+        "${workspaceFolder}/.devrun/state",
+        "--port",
+        "8090",
+        "--no-openwebif"
+      ],
+      "preLaunchTask": "sbm: prepare synthetic"
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: aktuelle Testdatei",
+      "module": "pytest",
+      "args": [
+        "-q",
+        "${file}"
+      ]
+    },
+    {
+      "type": "debugpy",
+      "request": "launch",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}/SmartBouquetManager",
+      "name": "SBM: Browsertest (Playwright)",
+      "program": "${workspaceFolder}/SmartBouquetManager/tools/browser_test.py"
+    }
+  ]
+}

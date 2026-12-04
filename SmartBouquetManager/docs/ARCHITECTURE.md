@@ -57,3 +57,6 @@ sequenceDiagram
 - State files: `catalog`, `bouquets` (with revision), `mappings`, `aliases`, `overrides`, `settings`, `auth`, `usage`; `backups/<id>/`.
 
 Only `userbouquet.sbm_*` files and their index lines are managed. No dependency on OpenWebif or MediaStudio.
+
+## Development and test environment
+Root `Makefile` for local work and CI, `Emulator/` for the OpenATV ARM32 rootfs, `.devcontainer/` and `.vscode/` for the editor. See [ADR 0008](adr/0008-local-development-environment.md).

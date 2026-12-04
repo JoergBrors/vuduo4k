@@ -18,6 +18,7 @@ Version 0.2.0, branch work. No release; nothing installed on the receiver.
 | Install, dependencies, service, reinstall, remove | implemented | OpenATV 8.0.1 duo4k rootfs (build 20261204), ARM32 under QEMU, offline; boot autostart only as rc links |
 | OE layer `meta-smartbouquet` | implemented | parse and do_install with OE-Alliance 6.0 core/bitbake pins |
 | Quality gates | implemented | ruff, mypy, pytest, Playwright |
+| Local VS Code environment | implemented | `make check`, `package-test`, `arm-test` (48 tests), `emulator-test` run on macOS (2026-12-04); `make check` also in the devcontainer; launch configurations and Test Explorer not exercised interactively |
 | Hardware-in-the-loop | prepared | `tools/hil.py` tested with fake SSH only; no runner, receiver never contacted |
 | Release workflow | prepared | never run |
 | Signed releases | not implemented | needs a signing key chosen by the owner |

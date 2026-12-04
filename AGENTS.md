@@ -1,6 +1,6 @@
 # Repository instructions
 ## Scope
-This public repository contains SettingCheck (existing PowerShell setup reporting) and SmartBouquetManager (independent Enigma2 application). Preserve SettingCheck. Read SmartBouquetManager/AGENTS.md for all work in that subtree.
+This public repository contains SettingCheck (existing PowerShell setup reporting) and SmartBouquetManager (independent Enigma2 application). Preserve SettingCheck. Read SmartBouquetManager/AGENTS.md for all work in that subtree. The root Makefile, Emulator/, tools/, .vscode/ and .devcontainer/ serve its development and tests.
 ## Workflow
 Inspect git status, branches, existing code and CI before changing anything. Never overwrite user changes or commit private data. Use focused commits, tests and documented architectural decisions. Work locally in VS Code on macOS, validate Linux packaging in CI and actual receiver behavior on VU+ Duo 4K. No release, receiver deployment or destructive changes without explicit approval.
 ## Security

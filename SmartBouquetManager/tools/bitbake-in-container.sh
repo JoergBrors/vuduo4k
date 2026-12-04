@@ -18,7 +18,12 @@ rm -rf /work/build/conf
 export BITBAKEDIR=/work/bitbake
 set +u
 . openembedded-core/oe-init-build-env /work/build >/dev/null
+# About 2 GiB per compiler job: more gets cc1plus killed (observed on 8 GiB).
+jobs=$(awk '/MemTotal/{n=int($2/1024/1024/2); print (n<1?1:n)}' /proc/meminfo)
+[ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
 cat > conf/auto.conf <<CONF
+BB_NUMBER_THREADS = "$jobs"
+PARALLEL_MAKE = "-j $jobs"
 MACHINE = "qemuarm"
 PACKAGE_CLASSES = "package_ipk"
 # Build the mounted working tree instead of fetching the pinned SRCREV.

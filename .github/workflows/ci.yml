@@ -2,16 +2,13 @@ name: CI
 # Fast checks for every change. No external package feeds, no emulation.
 on:
   push:
-    paths: ['SmartBouquetManager/**', '.github/workflows/ci.yml']
+    paths: ['SmartBouquetManager/**', 'Emulator/**', 'tools/**', 'Makefile', '.github/workflows/ci.yml']
   pull_request:
-    paths: ['SmartBouquetManager/**', '.github/workflows/ci.yml']
+    paths: ['SmartBouquetManager/**', 'Emulator/**', 'tools/**', 'Makefile', '.github/workflows/ci.yml']
   workflow_dispatch:
   workflow_call:
 permissions:
   contents: read
-defaults:
-  run:
-    working-directory: SmartBouquetManager
 jobs:
   quality:
     name: Code quality
@@ -20,8 +17,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: '3.14', cache: pip, cache-dependency-path: SmartBouquetManager/requirements-dev.txt}
-      - run: pip install -r requirements-dev.txt
-      - run: make lint PY=python
+      - run: pip install -r SmartBouquetManager/requirements-dev.txt
+      - run: make privacy lint PY=python
   unit:
     name: Unit tests
     runs-on: ubuntu-24.04
@@ -32,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: '${{ matrix.python }}'}
-      - run: pip install -r requirements-dev.txt
+      - run: pip install -r SmartBouquetManager/requirements-dev.txt
         if: matrix.python == '3.14'
       - run: make unit PY=python
         if: matrix.python == '3.14'
@@ -45,8 +42,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: '3.14', cache: pip, cache-dependency-path: SmartBouquetManager/requirements-dev.txt}
-      - run: pip install -r requirements-dev.txt
-      - run: make integration PY=python
+      - run: pip install -r SmartBouquetManager/requirements-dev.txt
+      - run: make integration-test PY=python
   browser:
     name: Browser tests
     runs-on: ubuntu-24.04
@@ -54,7 +51,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: '3.13'}
-      - run: pip install playwright==1.60.0 && playwright install --with-deps webkit chromium
+      - run: pip install -r SmartBouquetManager/requirements-browser.txt && playwright install --with-deps webkit chromium
       - run: make browser-test PY=python
   ipk:
     name: IPK build and validation
@@ -62,9 +59,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: python3 packaging/build.py
-      - run: python3 packaging/validate_ipk.py
-      - run: cd dist && sha256sum -c SHA256SUMS
+      - run: make package-validate
+      - run: cd SmartBouquetManager/dist && sha256sum -c SHA256SUMS
       - uses: actions/upload-artifact@v7
         with:
           name: smartbouquetmanager-ipk

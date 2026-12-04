@@ -1,1 +1,15 @@
 VU-Duo4K-Setup.md
+lamedb
+
+# Private receiver and source data: never commit (see local-data/README.md)
+lamedb*
+satellites.xml
+bouquets.tv
+bouquets.radio
+userbouquet.*
+*.xlsx
+listing.json
+local-data/*
+!local-data/README.md
+.devrun/
+.DS_Store

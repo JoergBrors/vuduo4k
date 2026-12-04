@@ -36,4 +36,7 @@ IPK installation, service start, reinstall and removal pass in the OpenATV 8.0.1
 ## Documentation
 [Installation](docs/INSTALL.md) · [Operations](docs/OPERATIONS.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Security](docs/SECURITY.md) · [Testing](docs/TESTING.md) · [Development](docs/DEVELOPMENT.md) · [Requirements](docs/REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Handover](docs/HANDOVER.md) · [Status](IMPLEMENTATION_STATUS.md)
 
-ADRs: [0007](docs/adr/0007-openatv-build-and-test.md) · [0001](docs/adr/0001-local-first.md) · [0002](docs/adr/0002-astra-import.md) · [0003](docs/adr/0003-release-and-safety.md) · [0004](docs/adr/0004-json-storage-and-transactions.md) · [0005](docs/adr/0005-web-security.md) · [0006](docs/adr/0006-openai-rules-only.md)
+ADRs: [0008](docs/adr/0008-local-development-environment.md) · [0007](docs/adr/0007-openatv-build-and-test.md) · [0001](docs/adr/0001-local-first.md) · [0002](docs/adr/0002-astra-import.md) · [0003](docs/adr/0003-release-and-safety.md) · [0004](docs/adr/0004-json-storage-and-transactions.md) · [0005](docs/adr/0005-web-security.md) · [0006](docs/adr/0006-openai-rules-only.md)
+
+## Local development
+In the repository root: `make setup`, `make run`, `make check`. Details: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).

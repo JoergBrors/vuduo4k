@@ -17,7 +17,7 @@ INHIBIT_DEFAULT_DEPS = "1"
 INITSCRIPT_NAME = "smartbouquetmanager"
 INITSCRIPT_PARAMS = "defaults 90 10"
 
-# Verified against the OpenATV 8.0.1 duo4k rootfs (tools/rootfs_deps.py).
+# Verified against the OpenATV 8.0.1 duo4k rootfs (Emulator/rootfs_deps.py).
 RDEPENDS:${PN} = "\
     ca-certificates \
     python3-compression \

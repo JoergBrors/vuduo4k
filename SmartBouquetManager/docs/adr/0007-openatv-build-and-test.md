@@ -7,7 +7,7 @@ The OpenWrt 23.05.5 container failed repeatedly on its public package feed, and 
 ## Decision
 1. **Fast CI** (`ci.yml`): Ruff, mypy, pytest, integration, browser, IPK build and static validation. No emulation, no package feeds. The IPK artifact does not depend on other jobs.
 2. **IPK** built by `packaging/build.py`: `ar(debian-binary, control.tar.gz, data.tar.gz)`, reproducible, explicit `python3-*` dependencies, checked by `packaging/validate_ipk.py`.
-3. **Platform test** (`openatv.yml`): the official 8.0.1 duo4k rootfs as ARM32 container (QEMU), pinned by SHA256 in `packaging/openatv/openatv.lock.json`, cached, run with `--network none`, using the image's own opkg.
+3. **Platform test** (`openatv.yml`): the official 8.0.1 duo4k rootfs as ARM32 container (QEMU), pinned by SHA256 in `Emulator/openatv.lock.json`, cached, run with `--network none`, using the image's own opkg.
 4. **OE layer** `meta-smartbouquet`, built against the openembedded-core and bitbake commits that oe-alliance/build-enviroment 6.0 pins (`packaging/openatv/oe.lock`), in our own digest-pinned container. CI runs parse and `do_install`; the full IPK build is on demand.
 5. **Hardware-in-the-loop**: `tools/hil.py`, read-only by default; installation needs a flag and typed confirmation, never from CI.
 6. **Release**: manual, draft only, requires software and platform jobs plus a hardware-acceptance confirmation.
@@ -28,7 +28,7 @@ Examined for the points relevant here, not audited in full.
 Upstream OE tooling (`opkg-build` via BitBake `package_write_ipk`) is used by the layer. The everyday builder stays in Python so a Mac can build without Linux.
 
 ## Consequences and limits
-- The server keeps only about nine daily images. With a cold cache an old pin cannot be fetched: run `tools/openatv_env.py update-lock`, review, commit. GitHub drops caches unused for seven days, so this will happen.
+- The server keeps only about nine daily images. With a cold cache an old pin cannot be fetched: run `Emulator/openatv_env.py update-lock`, review, commit. GitHub drops caches unused for seven days, so this will happen.
 - The image hash was recorded at first download; the publisher offers no checksum or signature.
 - The rootfs is never committed or redistributed.
 - The container is userspace only: no Enigma2 process, kernel 4.1, drivers, tuner, boot sequence or real flash. Passing it is **not** proof of hardware compatibility.
