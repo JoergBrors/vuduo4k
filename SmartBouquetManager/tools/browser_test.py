@@ -35,7 +35,7 @@ def until(check):
     raise AssertionError("timeout")
 
 
-def scenario(page, url: str, root: Path) -> None:
+def scenario(page, url: str, root: Path, app) -> None:
     def tab(name):
         page.click(f'#tabs [data-tab="{name}"]')
 
@@ -78,6 +78,13 @@ def scenario(page, url: str, root: Path) -> None:
     page.select_option('#planner [name="era"]', "2000")
     page.click("#planLocal")
     until(lambda: "Hauptprogramme" in page.inner_text("#proposal"))
+    assert page.inner_text("#planState").startswith("Ohne KI geplant")
+    app.store.save("settings", dict(app.store.load("settings"), openai_model="synthetic-model"))
+    app.assist_send = lambda request, key, timeout: {"status": "incomplete"}
+    page.check("#consent")
+    page.click("#planAi")  # the failure must be visible next to the button
+    until(lambda: "KI-Planung fehlgeschlagen: Antwort unvollständig" in page.inner_text("#planState"))
+    page.evaluate("window.uiErrors = []")
     tab("apply")
     page.click("#snapshot")
     until(lambda: page.locator("#snapshots li").count() == 1)
@@ -135,9 +142,9 @@ def run(playwright, engine: str, root: Path) -> bool:
         page = browser.new_page(viewport={"width": 390, "height": 844})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("console", lambda message: message.type == "error" and errors.append(message.text))
+        page.on("console", lambda message: message.type == "error" and "400" not in message.text and errors.append(message.text))
         page.on("dialog", lambda dialog: dialog.accept("Favoriten" if dialog.type == "prompt" else ""))
-        scenario(page, f"http://127.0.0.1:{server.server_address[1]}/", root)
+        scenario(page, f"http://127.0.0.1:{server.server_address[1]}/", root, app)
         overflow = page.evaluate("document.documentElement.scrollWidth - innerWidth")
         print(engine, "OK" if not errors else errors, "horizontal overflow px:", overflow)
         return not errors and overflow <= 0

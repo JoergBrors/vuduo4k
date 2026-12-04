@@ -462,8 +462,29 @@ function readProfile() {
   return profile;
 }
 
+function planState(text, error) {
+  $("planState").textContent = text;
+  $("planState").className = error ? "error" : "";
+}
+// Feedback right at the buttons: the message line at the top is usually out of sight here.
 async function makeProposal(ai) {
-  say(ai ? "KI-Anfrage läuft …" : "Plane …");
+  const started = Date.now(), buttons = [$("planLocal"), $("planAi")];
+  const running = () => planState((ai ? "KI-Anfrage läuft … " : "Plane … ") + Math.round((Date.now() - started) / 1000) + " s");
+  buttons.forEach((b) => { b.disabled = true; });
+  running();
+  const timer = setInterval(running, 1000);
+  try {
+    await showPlan(ai);
+  } catch (error) {
+    planState((ai ? "KI-Planung fehlgeschlagen: " : "Planung fehlgeschlagen: ") + error.message, true);
+    throw error;
+  } finally {
+    clearInterval(timer);
+    buttons.forEach((b) => { b.disabled = false; });
+  }
+}
+
+async function showPlan(ai) {
   const r = await api("planner", {profile: readProfile(), ai, consent: $("consent").checked});
   proposal = r.bouquets;
   const groups = r.bouquets.map((b) => ({title: b.name + " (" + b.items.length + " Sender)", text: b.items.map((i, n) =>
@@ -482,6 +503,13 @@ async function makeProposal(ai) {
   }
   showGroups(groups, lines.join("\n\n"));
   $("adopt").disabled = !proposal.length;
+  const count = r.bouquets.reduce((sum, b) => sum + b.items.length, 0);
+  const answer = [(r.ai ? "KI-Antwort" : "Ohne KI geplant") + ": " + count + " Sender in " + r.bouquets.length + " Bouquet(s). Siehe Vorschau."];
+  if (r.ai && r.ai.notes) answer.push("Hinweis der KI: " + r.ai.notes);
+  if (r.diagnostics.hint) answer.push(r.diagnostics.hint);
+  planState(answer.join("\n"), !count);
+  const first = $("proposal").querySelector("details");
+  if (first) first.open = true;
   say("Vorschlag prüfen und gegebenenfalls übernehmen.");
 }
 

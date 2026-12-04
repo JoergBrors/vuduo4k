@@ -40,6 +40,7 @@ class App:
         self._cache = None
         self._refreshing = threading.Lock()
         self.astra_fetch = astra_source.download
+        self.assist_send = assistant.transport
         self.scanner = scan.Control(data_dir)
         self.satellites = Path(os.environ.get("SBM_SATELLITES", "/etc/tuxbox/satellites.xml"))
         self.recovered = self.applier.recover()
@@ -403,7 +404,7 @@ class App:
         # most relevant first, so that the cap never cuts the main programmes
         ranked = [entry for entry, _ in planner.local_plan(pool, dict(profile, scope="all", themes=[]))[0]["items"]]
         prompt = wish or "Erstelle eine Senderliste passend zu meinem Profil."
-        answer = assistant.run(self.store, prompt, ranked, profile, self.api_key())
+        answer = assistant.run(self.store, prompt, ranked, profile, self.api_key(), self.assist_send)
         result = planner.finish(answer.pop("plan"), rows, pool, blocked, profile, kept, "ai")
         return dict(result, ai=answer)
 

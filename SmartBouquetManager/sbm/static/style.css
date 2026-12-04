@@ -64,3 +64,5 @@ progress{width:100%}
 #proposal pre{white-space:pre-wrap}
 summary{cursor:pointer;padding:.5rem 0;font-weight:600}
 select[multiple]{min-height:7em}
+#planState{white-space:pre-wrap}
+#planState.error{color:#e8836b;font-weight:600}
