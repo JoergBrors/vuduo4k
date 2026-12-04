@@ -8,6 +8,8 @@ set -eu
 mkdir -p /var/lock /var/run
 # The public package feed fails intermittently: retry downloads only.
 retry() { for n in 1 2 3 4 5; do "$@" >/dev/null && return 0; sleep $((n * 10)); done; return 1; }
+# python3 only needs these two feeds; others must not break the test.
+sed -i -E "/(luci|routing|telephony)/d" /etc/opkg/distfeeds.conf
 retry opkg update
 retry opkg install python3
 opkg install /pkg/smartbouquetmanager.ipk
