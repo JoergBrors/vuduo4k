@@ -50,3 +50,6 @@ Receiver backup first. Check for each: live TV during scan; recording during sca
 
 ## 0.2.4 (prerelease)
 Add-only takeover of selected scan results into lamedb through the scan plugin (ADR 0015). Tested with fake Enigma2 modules only.
+
+## 0.2.5 (prerelease)
+Overview warns when the running service is older than the installed package; stop ends leftover servers. Takeover observed on hardware (ADR 0015).

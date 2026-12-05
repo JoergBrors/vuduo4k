@@ -1,6 +1,11 @@
 # ADR 0015: Taking over found services into lamedb
 
-Status: accepted (2026-12-05). Tested with fakes only; never run on a receiver.
+Status: accepted (2026-12-05).
+
+## Observed on a Duo 4K, OpenATV 8.0.1 (owner, 2026-12-05, version 0.2.4)
+Takeover added 14 services (636 to 650); compared with the copy taken before writing, none was missing. The database
+stayed readable and the result was still correct after a GUI restart. Not observed: tuning an added service, restoring
+the snapshot, waiting during a recording.
 
 ## Decision
 - The user selects services in the web interface. A full snapshot is taken first.
@@ -18,4 +23,4 @@ Status: accepted (2026-12-05). Tested with fakes only; never run on a receiver.
 ## Limits
 - No PIDs or CA IDs are stored; the receiver reads them when the service is first tuned.
 - No bouquet is changed. Renamed services are not updated.
-- The Enigma2 calls are taken from openatv/enigma2 8.0 sources; behaviour on the receiver is unproven.
+- The Enigma2 calls are taken from openatv/enigma2 8.0 sources; only the behaviour listed above is observed on a receiver.
