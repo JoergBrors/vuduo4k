@@ -415,7 +415,7 @@ async function loadScan() {
   $("scanState").textContent = lines.join("\n");
   $("scanProgress").value = s.total ? (s.total - s.remaining) / s.total : 0;
   $("tuners").replaceChildren(...(s.tuners || []).map((t) => el("li",
-    t.name + ": " + (t.live ? "Live-TV (wird nicht benutzt)" : t.usable ? "für den Suchlauf nutzbar" : "nicht nutzbar"))));
+    t.name + ": " + (t.live ? "Live-TV (wird nicht benutzt)" : t.linked ? "an den Live-Tuner gekoppelt, nur im Standby" : t.usable ? "für den Suchlauf nutzbar" : "nicht nutzbar"))));
   $("scanRows").replaceChildren(...s.results.map((r) => {
     const tr = el("tr");
     tr.append(el("td", r.name + (r.previous ? " (bisher " + r.previous + ")" : "")),

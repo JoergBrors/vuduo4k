@@ -16,6 +16,7 @@ Version 0.2.0, branch work. Prerelease v0.2.0 published on the owner's request, 
 | NIT, PAT, PMT, EIT; writing found services to lamedb | not implemented | ADR 0011 |
 | Reading existing receiver bouquets | implemented | synthetic files only |
 | v0.2.0 on the real Duo 4K | owner observation 2026-12-05 | screenshots: installed, web UI over LAN, Python 3.14.9 armv7l, lamedb read, recording status false, 84 transponders queued; scan plugin not active; nothing else verified |
+| Scan on the real Duo 4K | owner observation 2026-12-05 | one transponder in standby: 4 services, 1 rename detected. Waking during a scan, recording, streaming, timer, Unicable conflict tests open |
 | Detail page import | implemented, fragile | synthetic HTML only; real markup unverified |
 | Matching, aliases, manual mapping | implemented | synthetic; aliases have no UI (edit `aliases.json`) |
 | Filters and rules | implemented | synthetic; countries from the JSON list; markets from detail pages or overrides |

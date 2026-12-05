@@ -51,11 +51,17 @@ class Handle:
 class SimulatedBox:
     def __init__(self, free=(1, 2)):
         self.free, self.held, self.tuned = list(free), set(), []
-        self.busy, self.lock = None, "LOCKED"
+        self.busy, self.lock, self.asleep = None, "LOCKED", False
         self.sections = [section(0, 1, service(1, "UHD A")), section(1, 1, service(2, "UHD B"))]
 
     def activity(self):
         return self.busy
+
+    def standby(self):
+        return self.asleep
+
+    def blocked(self):
+        return None
 
     def candidates(self):
         return [0, 1, 2]
@@ -93,6 +99,11 @@ class EngineTests(unittest.TestCase):
         box = SimulatedBox(free=(1,))
         status = engine.Engine(box).tick(0, dict(RUN, last_tuner=True))
         self.assertEqual((status["state"], box.held), ("scanning", {1}))
+
+    def test_standby_needs_no_spare_tuner(self):
+        box = SimulatedBox(free=(1,))
+        box.asleep = True
+        self.assertEqual(engine.Engine(box).tick(0, RUN)["state"], "scanning")
 
     def test_activity_releases_immediately_and_resumes(self):
         box = SimulatedBox()

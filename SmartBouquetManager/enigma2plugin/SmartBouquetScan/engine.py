@@ -4,6 +4,8 @@ The adapter supplies:
   activity()    -> reason why nothing may be scanned now, or None
   candidates()  -> tuner slots that may be used (never the live one)
   tuners()      -> descriptions for the user interface
+  standby()     -> True while nobody watches; then no second tuner has to stay free
+  blocked()     -> why no tuner can be had right now, or None
   allocate(slot)-> handle or None; handle has tune(tp), status() -> dict,
                    open_reader() -> bool, read() -> SDT section or None, close()
 tick() never blocks. The scanner never writes lamedb or any Enigma2 setting.
@@ -97,7 +99,7 @@ class Engine:
                     spare = self.adapter.allocate(other)
                     if spare:
                         break
-            if not spare and not self.last_tuner:
+            if not spare and not self.last_tuner and not self.adapter.standby():
                 handle.close()
                 break
             if spare:
@@ -110,7 +112,7 @@ class Engine:
                 raise
             self.phase, self.since, self.state, self.reason = "lock", now, "scanning", ""
             return
-        self.state, self.reason = "waiting", "Kein freier Tuner mit Reserve"
+        self.state, self.reason = "waiting", self.adapter.blocked() or "Kein freier Tuner mit Reserve"
         self.not_before = now + PAUSE
 
     def _name(self):

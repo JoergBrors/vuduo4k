@@ -9,10 +9,12 @@ import json
 import os
 import time
 
+from Components.config import config
 from Components.NimManager import nimmanager
 from enigma import (eDVBFrontendParameters, eDVBFrontendParametersSatellite, eDVBResourceManager,
                     eStreamServer, eTimer, iPlayableService)
 from Plugins.Plugin import PluginDescriptor
+from Screens import Standby
 
 from .engine import Engine
 
@@ -116,10 +118,35 @@ class Receiver:
         live = self.live_slot()
         return [slot.slot for slot in self._configured() if slot.slot != live]
 
+    def standby(self):
+        return Standby.inStandby is not None
+
+    @staticmethod
+    def _linked(first, second):
+        """True if one of the two tuners gets its Unicable signal through the other."""
+        for slot in nimmanager.nim_slots:
+            if slot.slot in (first, second):
+                try:
+                    advanced = slot.config.dvbs.advanced
+                    other = second if slot.slot == first else first
+                    if advanced.unicableconnected.value and int(advanced.unicableconnectedTo.value) == other:
+                        return True
+                except (AttributeError, KeyError, ValueError):
+                    pass
+        return False
+
+    def blocked(self):
+        live = self.live_slot()
+        if live is not None and any(self._linked(slot, live) for slot in self.candidates()):
+            return "Tuner ist an den Live-Tuner gekoppelt: der Suchlauf läuft im Standby"
+        return None
+
     def tuners(self):
         live, usable = self.live_slot(), [slot.slot for slot in self._configured()]
         return [{"slot": s.slot, "name": "Tuner %s" % chr(ord("A") + s.slot), "usable": s.slot in usable,
-                 "live": s.slot == live} for s in nimmanager.nim_slots if s.canBeCompatible("DVB-S")]
+                 "live": s.slot == live,
+                 "linked": live is not None and s.slot != live and self._linked(s.slot,
+            live)} for s in nimmanager.nim_slots if s.canBeCompatible("DVB-S")]
 
     def allocate(self, slot):
         manager = eDVBResourceManager.getInstance()
@@ -153,7 +180,16 @@ class Runner:
         self.timer.callback.append(self.tick)
         session.nav.record_event.append(lambda *args: self.engine.interrupt(time.time(), "Aufnahmeereignis"))
         session.nav.event.append(self.service_event)
+        config.misc.standbyCounter.addNotifier(self.standby_entered, initial_call=False)
         self.timer.start(3000, True)
+
+    def standby_entered(self, element):
+        # Waking up starts the live service from the screen's own onClose: release before that.
+        if Standby.inStandby:
+            Standby.inStandby.onClose.insert(0, self.standby_left)
+
+    def standby_left(self):
+        self.engine.interrupt(time.time(), "Standby beendet")
 
     def service_event(self, event):
         # Only a service start or end; EPG and info updates arrive all the time.

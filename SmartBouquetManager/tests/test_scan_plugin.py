@@ -28,6 +28,9 @@ def module(name, **values):
 
 
 def fake_modules(slots, sections):
+    standby = module("Screens.Standby", inStandby=None)
+    notifiers = []
+    counter = Obj(addNotifier=lambda callback, initial_call=True: notifiers.append(callback), notifiers=notifiers)
     class Frontend:
         def tune(self, parameters):
             self.parameters = parameters
@@ -61,6 +64,9 @@ def fake_modules(slots, sections):
                     read_sdt=lambda fd, current, other: sections.pop(0) if sections else None)
     names = {
         "Components": module("Components"),
+        "Components.config": module("Components.config", config=Obj(misc=Obj(standbyCounter=counter))),
+        "Screens": module("Screens", Standby=standby),
+        "Screens.Standby": standby,
         "Components.NimManager": module("Components.NimManager", nimmanager=nims),
         "enigma": module("enigma", eDVBFrontendParameters=lambda: Obj(setDVBS=lambda *a: None),
                          eDVBFrontendParametersSatellite=Parameters, eTimer=Timer,
@@ -107,3 +113,27 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual([(t["slot"], t["usable"], t["live"]) for t in status["tuners"]],
                          [(0, True, True), (1, True, False), (2, False, False), (3, False, False)])
         self.assertEqual((status["failed"], status["remaining"]), ([], 0))
+
+    def test_linked_tuner_is_explained_and_waking_up_releases_first(self):
+        linked = slot(1)
+        advanced = Obj(unicableconnected=Obj(value=True), unicableconnectedTo=Obj(value="0"))
+        linked.config = Obj(dvbs=Obj(advanced=advanced))
+        modules = fake_modules([slot(0), linked], [])
+        calls = []
+        with mock.patch.dict(sys.modules, modules):
+            sys.modules.pop("enigma2plugin.SmartBouquetScan.plugin", None)
+            plugin = importlib.import_module("enigma2plugin.SmartBouquetScan.plugin")
+            live = Obj(frontendInfo=lambda: Obj(getAll=lambda original: {"tuner_number": 0}))
+            nav = Obj(getCurrentService=lambda: live, record_event=[], event=[])
+            runner = plugin.Runner(Obj(nav=nav))
+            self.assertIn("Standby", runner.receiver.blocked())
+            self.assertEqual([t["linked"] for t in runner.receiver.tuners()], [False, True])
+            screen = Obj(onClose=[lambda: calls.append("live service")])
+            modules["Screens.Standby"].inStandby = screen
+            self.assertTrue(runner.receiver.standby())
+            runner.engine.interrupt = lambda now, why: calls.append(why)
+            modules["Components.config"].config.misc.standbyCounter.notifiers[0](None)
+            for callback in screen.onClose:
+                callback()
+            sys.modules.pop("enigma2plugin.SmartBouquetScan.plugin", None)
+        self.assertEqual(calls, ["Standby beendet", "live service"])
