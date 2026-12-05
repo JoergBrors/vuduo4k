@@ -1,5 +1,5 @@
 # Smart Bouquet Manager
-Local web application for Enigma2 bouquets, targeting the original VU+ Duo 4K (`duo4k`) with OpenATV 8.0.1. Version 0.2.0: **tested with synthetic data only, not yet qualified on the receiver. Prerelease v0.2.0: [installation](docs/INSTALL.md).**
+Local web application for Enigma2 bouquets, targeting the original VU+ Duo 4K (`duo4k`) with OpenATV 8.0.1. Prerelease 0.2.6: **partly observed on one receiver, not hardware-qualified** ([status](IMPLEMENTATION_STATUS.md), [installation](docs/INSTALL.md)).
 
 ## What it does
 - Reads lamedb v4/v5 (Astra 19.2° East, TV and radio).
@@ -26,7 +26,7 @@ The previous commands still work: `python3 app.py --directory DIR` and `python3 
 Tab "Bouquets": describe how you watch TV (region, decade, HD+, fixed positions) and get an ordered preview with reasons. Works without AI; with OpenAI the wish may be free text. Selection and validity are decided locally ([ADR 0012](docs/adr/0012-ai-bouquet-planner.md)). Historical orders are recommendations, not verified history.
 
 ## Background scan (experimental)
-Optional package `smartbouquetmanager-scan` plus the tab "Suchlauf". It reads the service table of single transponders on tuners that are free and configured for 19.2E, and lists what it finds. lamedb changes only if you select new services for takeover; that only adds, after a full backup ([ADR 0015](docs/adr/0015-lamedb-takeover.md), hardware observations there). **It has never run on a receiver; uninterrupted TV, recording or streaming is not guaranteed.** The GUI must be restarted once by you after installing it. Details and open risks: [ADR 0011](docs/adr/0011-background-scan.md).
+Optional package `smartbouquetmanager-scan` plus the tab "Suchlauf". It reads the service table of single transponders on tuners that are free and configured for 19.2E, and lists what it finds. lamedb changes only if you select new services for takeover; that only adds, after a full backup ([ADR 0015](docs/adr/0015-lamedb-takeover.md), hardware observations there). **Experimental: uninterrupted TV, recording or streaming is not guaranteed.** Restart the GUI yourself after installing or updating it. Details and open risks: [ADR 0011](docs/adr/0011-background-scan.md).
 
 ## Data source
 Private use only ([terms](https://astra.de/nutzungsbedingungen-1)); do not redistribute the data.

@@ -1,5 +1,5 @@
 # Installation
-Install only with a current receiver backup and not during a recording. **Not yet tested on a receiver** (prerelease).
+Install only with a current receiver backup and not during a recording. Prerelease, only partly observed on a receiver (see IMPLEMENTATION_STATUS).
 
 ## From the release, on the receiver
 ```sh
@@ -16,7 +16,7 @@ sha256sum -c SHA256SUMS                      # macOS: shasum -a 256 -c SHA256SUM
 scp smartbouquetmanager.ipk root@RECEIVER:/tmp/
 ssh root@RECEIVER 'opkg install /tmp/smartbouquetmanager.ipk'
 ```
-## Optional scan plugin (experimental, never run on a receiver before your test)
+## Optional scan plugin (experimental)
 ```sh
 cd /tmp
 B=https://github.com/JoergBrors/vuduo4k/releases/download/v0.2.6

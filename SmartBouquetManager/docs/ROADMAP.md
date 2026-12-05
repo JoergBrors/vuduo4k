@@ -1,8 +1,7 @@
 # Roadmap
-1. Validate with real XLSX, detail page and lamedb; fix what differs.
-2. Hardware acceptance; confirm `Depends`, init integration, recording and reload interface.
-3. Editors for aliases, tags and full per-sender corrections (replace the prompt dialog); free manual mapping search.
-4. Signed releases and release workflow (after approval and key decision).
-5. Cache the merged view if response times on the receiver require it.
+1. Hardware acceptance: taken-over services, restore, automatic takeover, scan with recording, streaming, timer and wake-up.
+2. Filter for automatic takeover (free to air only); keep the oldest snapshot when pruning.
+3. Validate detail page and lamedb v5 with real files.
+4. Editors for aliases, tags and per-service corrections.
+5. License choice; signed releases and release workflow.
 6. OpenAPI description for MediaStudio, token authentication for API clients.
-7. Permitted scheduled refresh only if the source terms are clarified.

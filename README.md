@@ -7,7 +7,7 @@ Independent tools for the original VU+ Duo 4K (duo4k, not duo4kse) and OpenATV.
 - [Agent instructions](AGENTS.md)
 - [Development handover](SmartBouquetManager/docs/HANDOVER.md)
 - [CI builds](https://github.com/JoergBrors/vuduo4k/actions)
-Current software is tested with synthetic data only; it is not released or hardware-qualified. No private receiver configurations belong in this repository.
+Smart Bouquet Manager is a prerelease (0.2.6). Most of it is tested with synthetic data; a few functions were observed on one receiver ([status](SmartBouquetManager/IMPLEMENTATION_STATUS.md)). It is not hardware-qualified. No private receiver configurations belong in this repository.
 
 ## Development
 `make setup`, `make run`, `make check`; see [development](SmartBouquetManager/docs/DEVELOPMENT.md).
