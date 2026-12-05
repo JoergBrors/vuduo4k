@@ -54,5 +54,5 @@ Add-only takeover of selected scan results into lamedb through the scan plugin (
 ## 0.2.5 (prerelease)
 Overview warns when the running service is older than the installed package; stop ends leftover servers. Takeover observed on hardware (ADR 0015).
 
-## 0.2.6 (not released)
+## 0.2.6 (prerelease)
 Opt-in automatic takeover, compressed backups, launcher no longer imports from the current directory. Not tested on hardware.
