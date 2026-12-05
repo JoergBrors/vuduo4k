@@ -88,6 +88,23 @@ class ScanPackageTests(unittest.TestCase):
                 self.assertNotRegex(content.decode(), r"init [346]|killall|restart enigma2")
 
 
+@unittest.skipIf(sys.version_info < (3, 11) or os.name != "posix", "PYTHONSAFEPATH needs Python 3.11")
+class LauncherTests(unittest.TestCase):
+    def test_a_copy_in_the_current_directory_is_not_imported(self):
+        launcher = (Path(__file__).parents[1] / "packaging" / "files" / "launcher").read_text()
+        with tempfile.TemporaryDirectory() as temp:
+            for place, answer in (("installed", "right"), ("cwd", "wrong")):
+                package = Path(temp, place, "sbm")
+                package.mkdir(parents=True)
+                (package / "__init__.py").write_text("")
+                (package / "__main__.py").write_text("print(%r)" % answer)
+            script = Path(temp, "launcher")
+            script.write_text(launcher.replace("/opt/smartbouquetmanager", str(Path(temp, "installed")))
+                              .replace("python3", sys.executable))
+            output = subprocess.run(["sh", str(script)], cwd=Path(temp, "cwd"), capture_output=True, text=True, check=True)
+        self.assertEqual(output.stdout.strip(), "right")
+
+
 @unittest.skipUnless(sys.platform.startswith("linux"), "needs /proc")
 class StrayProcessTests(unittest.TestCase):
     def test_stop_ends_a_server_the_pid_file_does_not_name(self):

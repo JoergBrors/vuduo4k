@@ -1,2 +1,3 @@
 #!/bin/sh
-PYTHONPATH=/opt/smartbouquetmanager exec python3 -m sbm "$@"
+# PYTHONSAFEPATH: never import from the current directory (an old copy in /tmp would win).
+PYTHONSAFEPATH=1 PYTHONPATH=/opt/smartbouquetmanager exec python3 -m sbm "$@"
