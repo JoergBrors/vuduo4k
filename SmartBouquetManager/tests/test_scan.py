@@ -1,5 +1,7 @@
 """Scan engine with SIMULATED tuners, plus control and review logic. No Enigma2 involved."""
+import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -185,3 +187,27 @@ class ApiTests(ServerCase):
         self.assertEqual(self.call("GET", "/api/v1/scan")[1]["command"], "run")
         self.assertEqual(self.call("POST", "/api/v1/scan/command", {"command": "abort"}, headers)[0], 200)
         self.assertEqual((self.root / "e2" / "lamedb").read_bytes(), before)
+
+    def test_takeover_needs_approval_and_a_backup(self):
+        (self.root / "satellites.xml").write_bytes(XML)
+        self.app.satellites = self.root / "satellites.xml"
+        found = {"sid": 999, "tsid": 5, "onid": 1, "service_type": 25, "name": "SIM Neu", "provider": "SIM",
+                 "encrypted": False, "frequency": 10994000, "polarization": 0, "symbol_rate": 22000000}
+        directory = self.root / "data" / "scan"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "status.json").write_text(json.dumps({"updated": time.time(), "services": [found]}))
+        before = (self.root / "e2" / "lamedb").read_bytes()
+        csrf = self.call("GET", "/api/v1/session")[1]["csrf"]
+        headers = {"X-CSRF-Token": csrf}
+        body = {"services": [[999, 5, 1]], "approved": False, "no_recording": True}
+        self.assertNotEqual(self.call("POST", "/api/v1/scan/takeover", body, headers)[0], 200)
+        self.assertFalse((directory / "import.json").exists())
+        status, answer, _ = self.call("POST", "/api/v1/scan/takeover", dict(body, approved=True), headers)
+        self.assertEqual((status, answer["requested"]), (200, 1), answer)
+        request = json.loads((directory / "import.json").read_text())
+        self.assertEqual(request["services"][0]["transponder"]["symbol_rate"], 22000000)
+        self.assertTrue(self.call("GET", "/api/v1/scan")[1]["takeover"]["pending"])
+        self.assertIn(answer["backup"], [s["id"] for s in self.app.snapshots.list()])
+        self.assertEqual((self.root / "e2" / "lamedb").read_bytes(), before)
+        self.app.restore_snapshot(answer["backup"], True, True)
+        self.assertEqual(json.loads((directory / "import.json").read_text())["action"], "reload")

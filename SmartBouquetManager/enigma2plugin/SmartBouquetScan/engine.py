@@ -8,7 +8,7 @@ The adapter supplies:
   blocked()     -> why no tuner can be had right now, or None
   allocate(slot)-> handle or None; handle has tune(tp), status() -> dict,
                    open_reader() -> bool, read() -> SDT section or None, close()
-tick() never blocks. The scanner never writes lamedb or any Enigma2 setting.
+tick() never blocks. The engine never writes lamedb or any Enigma2 setting (takeover: ADR 0015).
 """
 
 LOCK_TIMEOUT = 15

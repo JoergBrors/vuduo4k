@@ -392,6 +392,21 @@ async function loadTargets() {
     say(error.message, true);
   }
 }
+const picked = new Set();
+let newKeys = [];
+const serviceKey = (r) => [r.sid, r.tsid, r.onid].join(":");
+function updatePick() {
+  $("scanTake").disabled = !picked.size;
+  $("scanTake").textContent = "Ausgewählte in die lamedb übernehmen" + (picked.size ? " (" + picked.size + ")" : "");
+}
+function takeoverText(t) {
+  if (!t || !("pending" in t)) return "";
+  if (t.pending) return "Übernahme wartet auf das Plugin (Aufnahme, Streaming und nahe Timer werden abgewartet).";
+  if (t.error) return "Übernahme fehlgeschlagen: " + t.error;
+  if (t.reloaded) return "Senderliste nach Wiederherstellung neu geladen.";
+  return [t.added.length + " Sender übernommen" + (t.added.length ? ": " + t.added.join(", ") : "")]
+    .concat(t.skipped.map((s) => "Ausgelassen: " + s.name + " – " + s.reason)).join("\n");
+}
 async function loadScan() {
   const s = await api("scan");
   $("scanBadge").textContent = s.plugin ? "Plugin aktiv"
@@ -418,11 +433,24 @@ async function loadScan() {
     t.name + ": " + (t.live ? "Live-TV (wird nicht benutzt)" : t.linked ? "an den Live-Tuner gekoppelt, nur im Standby" : t.usable ? "für den Suchlauf nutzbar" : "nicht nutzbar"))));
   $("scanRows").replaceChildren(...s.results.map((r) => {
     const tr = el("tr");
-    tr.append(el("td", r.name + (r.previous ? " (bisher " + r.previous + ")" : "")),
+    const pick = el("td");
+    if (r.state === "neu") {
+      const box = el("input", null, {type: "checkbox", checked: picked.has(serviceKey(r)), onchange: () => {
+        if (box.checked) picked.add(serviceKey(r)); else picked.delete(serviceKey(r));
+        updatePick();
+      }});
+      box.setAttribute("aria-label", r.name + " auswählen");
+      pick.append(box);
+    }
+    tr.append(pick, el("td", r.name + (r.previous ? " (bisher " + r.previous + ")" : "")),
       el("td", Math.round(r.frequency / 1000) + " " + "HVLR"[r.polarization]),
       el("td", r.state), el("td", r.encrypted ? "verschlüsselt" : "frei"));
     return tr;
   }));
+  newKeys = s.results.filter((r) => r.state === "neu").map(serviceKey);
+  for (const key of picked) if (!newKeys.includes(key)) picked.delete(key);
+  updatePick();
+  $("scanTakeState").textContent = takeoverText(s.takeover);
   $("scanLog").textContent = (s.log || []).slice().reverse()
     .map((l) => new Date(l.time * 1000).toLocaleTimeString("de-DE") + " " + l.text).join("\n");
 }
@@ -703,6 +731,15 @@ $("scanOne").onclick = run(() => startScan("selected", [$("scanTarget").value]))
 for (const [id, command] of [["scanPause", "pause"], ["scanResume", "resume"], ["scanAbort", "abort"]]) {
   $(id).onclick = run(async () => { await api("scan/command", {command}); await loadScan(); });
 }
+$("scanSelectAll").onclick = run(async () => { newKeys.forEach((k) => picked.add(k)); await loadScan(); });
+$("scanTake").onclick = run(async () => {
+  if (!confirm(picked.size + " Sender in die lamedb übernehmen? Vorher wird gesichert.")) return;
+  const r = await api("scan/takeover", {services: [...picked].map((k) => k.split(":").map(Number)),
+    approved: true, no_recording: $("noRecording").checked});
+  picked.clear();
+  await loadScan();
+  say(r.requested + " Sender zur Übernahme gegeben. Sicherung: " + r.backup);
+});
 $("scanLastTuner").onchange = run(() => api("settings", {scan_last_tuner: $("scanLastTuner").checked}));
 $("scanAuto").onchange = run(() => api("settings", {scan_auto: $("scanAuto").checked}));
 // not through run(): a background refresh must not wipe the message line

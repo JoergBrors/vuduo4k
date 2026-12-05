@@ -125,6 +125,7 @@ def scenario(page, url: str, root: Path, app) -> None:
     page.click("#scanAbort")
     until(lambda: "abort" in page.inner_text("#scanState"))
     assert "nicht installiert" in page.inner_text("#scanBadge")
+    assert page.is_disabled("#scanTake")  # nothing found, nothing to take over
     tab("system")
     page.click("#diagnose")
     until(lambda: len(page.inner_text("#diagnostics")) > 5)

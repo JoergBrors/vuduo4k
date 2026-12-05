@@ -17,6 +17,7 @@ Every POST needs `X-CSRF-Token` from `GET /api/v1/session` (or from login). With
 | POST openai-models | `{}` | items (model ids reported by OpenAI) |
 | GET templates | | template names, federal states |
 | POST bouquets/template | `{template: bundesland\|public\|hdplus\|sd, state}` | proposal, nothing saved |
+| POST scan/takeover | `{services: [[sid, tsid, onid]], approved, no_recording}` | `{requested, backup}`; GET scan reports `takeover` |
 | GET snapshots / POST snapshots | `{}` | full backups of lamedb and bouquet files |
 | POST snapshots/restore | `{id, approved:true, no_recording}` | restored, previous, reloaded |
 | POST imports/xlsx[?commit=1] | raw file, max 8 MiB | preview or import with diff |

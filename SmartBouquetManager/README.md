@@ -26,7 +26,7 @@ The previous commands still work: `python3 app.py --directory DIR` and `python3 
 Tab "Bouquets": describe how you watch TV (region, decade, HD+, fixed positions) and get an ordered preview with reasons. Works without AI; with OpenAI the wish may be free text. Selection and validity are decided locally ([ADR 0012](docs/adr/0012-ai-bouquet-planner.md)). Historical orders are recommendations, not verified history.
 
 ## Background scan (experimental)
-Optional package `smartbouquetmanager-scan` plus the tab "Suchlauf". It reads the service table of single transponders on tuners that are free and configured for 19.2E, and only lists what it finds: lamedb stays unchanged. **It has never run on a receiver; uninterrupted TV, recording or streaming is not guaranteed.** The GUI must be restarted once by you after installing it. Details and open risks: [ADR 0011](docs/adr/0011-background-scan.md).
+Optional package `smartbouquetmanager-scan` plus the tab "Suchlauf". It reads the service table of single transponders on tuners that are free and configured for 19.2E, and lists what it finds. lamedb changes only if you select new services for takeover; that only adds, after a full backup ([ADR 0015](docs/adr/0015-lamedb-takeover.md), untested on hardware). **It has never run on a receiver; uninterrupted TV, recording or streaming is not guaranteed.** The GUI must be restarted once by you after installing it. Details and open risks: [ADR 0011](docs/adr/0011-background-scan.md).
 
 ## Data source
 Private use only ([terms](https://astra.de/nutzungsbedingungen-1)); do not redistribute the data.

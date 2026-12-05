@@ -12,8 +12,21 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from enigma2plugin.SmartBouquetScan import takeover
+
 TP = {"frequency": 10994000, "symbol_rate": 22000000, "polarization": 0, "fec": 4, "system": 1,
       "modulation": 2, "inversion": 2, "rolloff": 0, "pilot": 2}
+
+
+# synthetic: one transponder on 19.2E with one service
+LAMEDB = ("eDVB services /4/\ntransponders\n00c00000:03fb:0001\n"
+          "\ts 10994000:22000000:0:4:192:2:0\n/\nend\nservices\n"
+          "0064:00c00000:03fb:0001:25:0\nSIM Old\np:SIM\nend\n")
+
+
+def found(sid, **changes):
+    return dict({"sid": sid, "tsid": 1019, "onid": 1, "service_type": 25, "name": "SIM %d" % sid,
+                 "provider": "SIM", "transponder": TP}, **changes)
 
 
 class Obj:
@@ -25,6 +38,32 @@ def module(name, **values):
     result = types.ModuleType(name)
     result.__dict__.update(values)
     return result
+
+
+class Reference:
+    def __init__(self, text):
+        self.text, self.name, self.provider = text, "", ""
+
+    def setName(self, name):
+        self.name = name
+
+    def setProvider(self, provider):
+        self.provider = provider
+
+
+class Database:
+    def __init__(self, path):
+        self.path, self.calls = path, []
+
+    def saveServicelist(self):
+        self.calls.append("save")
+
+    def reloadServicelist(self):
+        self.calls.append("reload")
+
+    def addChannelToDB(self, reference, parameters, pids, caids, flags):
+        self.calls.append(("add", reference.text, reference.name))
+        return 0
 
 
 def fake_modules(slots, sections):
@@ -68,7 +107,8 @@ def fake_modules(slots, sections):
         "Screens": module("Screens", Standby=standby),
         "Screens.Standby": standby,
         "Components.NimManager": module("Components.NimManager", nimmanager=nims),
-        "enigma": module("enigma", eDVBFrontendParameters=lambda: Obj(setDVBS=lambda *a: None),
+        "enigma": module("enigma", eDVBDB=None, eServiceReference=Reference,
+                         eDVBFrontendParameters=lambda: Obj(setDVBS=lambda *a: None),
                          eDVBFrontendParametersSatellite=Parameters, eTimer=Timer,
                          eDVBResourceManager=Obj(getInstance=lambda: manager),
                          eStreamServer=Obj(getInstance=lambda: Obj(getConnectedClients=lambda: [])),
@@ -84,6 +124,53 @@ def fake_modules(slots, sections):
 
 def slot(number, mode="advanced"):
     return Obj(slot=number, config_mode_dvbs=mode, canBeCompatible=lambda kind: True)
+
+
+class TakeoverAdapterTests(unittest.TestCase):
+    def test_adds_only_new_services_once_and_not_while_recording(self):
+        modules = fake_modules([slot(0)], [])
+        with tempfile.TemporaryDirectory() as temp, mock.patch.dict(sys.modules, modules):
+            sys.modules.pop("enigma2plugin.SmartBouquetScan.plugin", None)
+            plugin = importlib.import_module("enigma2plugin.SmartBouquetScan.plugin")
+            plugin.DIRECTORY, plugin.LAMEDB = temp, str(Path(temp, "lamedb"))
+            Path(temp, "lamedb").write_text(LAMEDB)
+            database = Database(plugin.LAMEDB)
+            plugin.eDVBDB = Obj(getInstance=lambda: database)
+            runner = plugin.Runner(Obj(nav=Obj(record_event=[], event=[])))
+            request = {"id": "r1", "action": "add", "services": [found(7), found(100)]}
+            Path(temp, "import.json").write_text(json.dumps(request))
+            runner.receiver.activity = lambda: "Aufnahme läuft"
+            runner.apply_request(1)
+            self.assertEqual(database.calls, [])
+            runner.receiver.activity = lambda: ""
+            runner.apply_request(2)
+            runner.apply_request(3)
+            result = json.loads(Path(temp, "import-result.json").read_text())
+            self.assertEqual(database.calls, ["save", ("add", "1:0:19:7:3FB:1:C00000:0:0:0:", "SIM 7"), "save"])
+            self.assertEqual((result["id"], result["added"], len(result["skipped"])), ("r1", ["SIM 7"], 1))
+            self.assertEqual(Path(temp, "lamedb.before-takeover").read_text(), LAMEDB)
+            Path(temp, "import.json").write_text(json.dumps({"id": "r2", "action": "reload"}))
+            runner.apply_request(4)
+            self.assertEqual(database.calls[-1], "reload")
+            sys.modules.pop("enigma2plugin.SmartBouquetScan.plugin", None)
+
+
+class PlanTests(unittest.TestCase):
+    def test_skips_whatever_would_change_or_cannot_be_proven(self):
+        other_values = found(8, transponder=dict(TP, frequency=11494000))
+        unproven = found(9, onid=133, tsid=5)
+        add, skipped = takeover.plan([found(7), found(7), found(100), other_values, unproven,
+                                      found(10, name="\n"), found(11, tsid=55)], LAMEDB)
+        self.assertEqual([(a["sid"], a["new_transponder"]) for a in add], [(7, False), (11, True)])
+        # the existing transponder keeps its values, whatever satellites.xml says
+        self.assertEqual((add[0]["transponder"]["system"], add[0]["transponder"]["fec"]), (0, 4))
+        self.assertIsNone(takeover.tuning("10994000:22000000:0:4:192:2:0:1:2:0:2,MIS/PLS:1:1:1"))
+        self.assertEqual([s["reason"].split()[0] for s in skipped],
+                         ["bereits", "bereits", "Transponderkennung", "Namespace", "Name"])
+
+    def test_unknown_format_is_refused(self):
+        with self.assertRaises(ValueError):
+            takeover.plan([], "eDVB services /5/\n")
 
 
 class AdapterTests(unittest.TestCase):

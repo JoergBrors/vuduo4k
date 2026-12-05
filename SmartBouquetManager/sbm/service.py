@@ -245,6 +245,8 @@ class App:
         with self.lock, self.applier.lock():
             before = self.snapshots.restore(ident)
             self._cache = None
+        if self.scanner.status()["plugin"]:
+            self.scanner.request("reload")  # or Enigma2 would write its old list back
         return {"restored": ident, "previous": before, "reloaded": self.receiver.reload_bouquets()}
 
     def scan_targets(self) -> list:
@@ -278,6 +280,35 @@ class App:
         self.scanner.write("run" if command == "resume" else command, last_tuner=self._last_tuner())
         return {"command": command}
 
+    def scan_takeover(self, keys, approved: bool, no_recording: bool) -> dict:
+        """Hand new services from the scan results to the plugin, after a full backup."""
+        if approved is not True:
+            raise ValueError("Übernahme nicht bestätigt")
+        if not isinstance(keys, list) or not keys or len(keys) > 500:
+            raise ValueError("Keine Sender ausgewählt")
+        status = self.scanner.status()
+        if not status["plugin"]:
+            raise ValueError("Suchlauf-Plugin ist nicht aktiv")
+        found = {(s["sid"], s["tsid"], s["onid"]): s for s in status.get("services", [])}
+        known = {(s.sid, s.tsid, s.onid) for s in self.database().services.values()}
+        transponders = scan.satellite_transponders(self.satellites)
+        services = []
+        for key in keys:
+            item = found.get(tuple(key)) if isinstance(key, list) else None
+            if not item or tuple(key) in known:
+                raise ValueError("Auswahl passt nicht mehr zu den Suchergebnissen")
+            polarization = "HVLR"[item["polarization"]]
+            tp = next((t for t in transponders if scan.same(t, item["frequency"] / 1000, polarization,
+                                                           item["symbol_rate"] / 1000)), None)
+            if not tp:
+                raise ValueError("Transponder fehlt in satellites.xml")
+            services.append({k: item[k] for k in ("sid", "tsid", "onid", "service_type", "name", "provider")}
+                            | {"transponder": tp})
+        backup = self.create_snapshot()
+        self._guard_recording(no_recording)
+        self.scanner.request("add", services)
+        return {"requested": len(services), "backup": backup["id"]}
+
     def scan_status(self) -> dict:
         status = self.scanner.status()
         found = status.pop("services", [])
@@ -286,7 +317,8 @@ class App:
         except (OSError, ValueError, KeyError, TypeError):
             reviewed = []
         installed = any((self.scan_plugin / name).is_file() for name in ("plugin.py", "plugin.pyc"))
-        return dict(status, installed=installed, command=self.scanner.control().get("command"), results=reviewed,
+        return dict(status, installed=installed, takeover=self.scanner.takeover(), results=reviewed,
+                    command=self.scanner.control().get("command"),
                     auto=self.store.load("settings").get("scan_auto") is True, last_tuner=self._last_tuner())
 
     def export(self, bouquet_id: str):

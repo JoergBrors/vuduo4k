@@ -76,7 +76,7 @@ class ScanPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             members = validate_ipk.ar_members(build.build_scan(Path(temp)).read_bytes())
         files = validate_ipk.tar_members(members["data.tar.gz"])
-        self.assertEqual(sorted(Path(n).name for n in files), ["__init__.py", "engine.py", "plugin.py"])
+        self.assertEqual(sorted(Path(n).name for n in files), ["__init__.py", "engine.py", "plugin.py", "takeover.py"])
         self.assertTrue(all(n.startswith(build.SCAN_PATH) for n in files))
         scripts = validate_ipk.tar_members(members["control.tar.gz"])
         for name, (_, content) in scripts.items():

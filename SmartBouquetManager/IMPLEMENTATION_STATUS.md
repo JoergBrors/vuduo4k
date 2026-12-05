@@ -47,3 +47,6 @@ Version 0.2.0, branch work. Prerelease v0.2.0 published on the owner's request, 
 
 ## Hardware acceptance of the scan (all open, each needs approval)
 Receiver backup first. Check for each: live TV during scan; recording during scan; concurrent streaming; no free tuner; upcoming timer; zapping during scan; Unicable user-band conflicts; abort and release of the tuner.
+
+## 0.2.4 (not released)
+Add-only takeover of selected scan results into lamedb through the scan plugin (ADR 0015). Tested with fake Enigma2 modules only.

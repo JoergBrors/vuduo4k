@@ -132,6 +132,7 @@ POST_ROUTES = {
     "/api/v1/bouquets/generate": lambda app, b: {"items": app.generate(b.get("rules"))},
     "/api/v1/export": _post_bouquet_export,
     "/api/v1/scan/start": lambda app, b: app.scan_start(b.get("mode"), b.get("transponders")),
+    "/api/v1/scan/takeover": lambda app, b: app.scan_takeover(b.get("services"), b.get("approved"), b.get("no_recording")),
     "/api/v1/scan/command": lambda app, b: app.scan_command(b.get("command")),
     "/api/v1/bouquets/template": lambda app, b: {"items": app.template(b.get("template"), b.get("state") or "")},
     "/api/v1/snapshots": lambda app, b: app.create_snapshot(),

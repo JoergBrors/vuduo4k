@@ -96,7 +96,7 @@
 </section>
 
 <section id="scan">
-  <p class="muted">Experimentell, bisher kaum auf Hardware erprobt. Benötigt das Zusatzpaket smartbouquetmanager-scan. Die lamedb wird nicht verändert. Bei gekoppelten Unicable-Tunern wird nur im Standby gesucht.</p>
+  <p class="muted">Experimentell, bisher kaum auf Hardware erprobt. Benötigt das Zusatzpaket smartbouquetmanager-scan. Die lamedb ändert sich nur durch die Übernahme unten. Bei gekoppelten Unicable-Tunern wird nur im Standby gesucht.</p>
   <p><span id="scanBadge" class="badge">Plugin nicht erreichbar</span></p>
   <p id="scanState" class="muted"></p>
   <progress id="scanProgress" max="1" value="0"></progress>
@@ -108,7 +108,10 @@
   <p class="bar"><select id="scanTarget" aria-label="Transponder"></select><button type="button" id="scanOne">Diesen Transponder suchen</button></p>
   <h2>Tuner</h2><ul id="tuners"></ul>
   <h2>Gefundene Sender</h2>
-  <div class="scroll"><table><thead><tr><th>Sender</th><th>Transponder</th><th>Stand</th><th>Zugang</th></tr></thead><tbody id="scanRows"></tbody></table></div>
+  <p class="muted">Übernahme: Nur neue Sender werden ergänzt, vorhandene Einträge bleiben unverändert. Vorher wird eine vollständige Sicherung angelegt (Wiederherstellen unter „Sicherungen“). PIDs liest der Receiver beim ersten Einschalten.</p>
+  <p class="bar"><button type="button" id="scanSelectAll">Alle neuen auswählen</button><button type="button" id="scanTake" disabled>Ausgewählte in die lamedb übernehmen</button></p>
+  <p id="scanTakeState" class="muted"></p>
+  <div class="scroll"><table><thead><tr><th>Wahl</th><th>Sender</th><th>Transponder</th><th>Stand</th><th>Zugang</th></tr></thead><tbody id="scanRows"></tbody></table></div>
   <h2>Protokoll</h2><pre id="scanLog"></pre>
 </section>
 

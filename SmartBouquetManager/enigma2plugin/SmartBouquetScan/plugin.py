@@ -7,15 +7,17 @@ Tuners are only taken through the resource manager; live TV is never stopped.
 """
 import json
 import os
+import shutil
 import time
 
 from Components.config import config
 from Components.NimManager import nimmanager
 from enigma import (eDVBFrontendParameters, eDVBFrontendParametersSatellite, eDVBResourceManager,
-                    eStreamServer, eTimer, iPlayableService)
+                    eDVBDB, eServiceReference, eStreamServer, eTimer, iPlayableService)
 from Plugins.Plugin import PluginDescriptor
 from Screens import Standby
 
+from . import takeover
 from .engine import Engine
 
 try:  # without the reader the plugin still loads, so that it can report why
@@ -25,8 +27,25 @@ except Exception as error:
     dvbreader, READER_ERROR = None, "dvbreader nicht ladbar: %r" % error
 
 DIRECTORY = "/etc/smartbouquetmanager/scan"
+LAMEDB = "/etc/enigma2/lamedb"
 ORBITAL = 192
 TIMER_GUARD = 15 * 60  # seconds before a timer recording
+
+
+def parameters_for(tp):
+    p = eDVBFrontendParametersSatellite()
+    p.orbital_position = ORBITAL
+    for key in ("frequency", "symbol_rate", "polarization", "fec", "system", "modulation",
+                "inversion", "rolloff", "pilot"):
+        setattr(p, "polarisation" if key == "polarization" else key, tp[key])
+    for name, constant in (("is_id", "No_Stream_Id_Filter"), ("pls_mode", "PLS_Gold"),
+                           ("pls_code", "PLS_Default_Gold_Code"), ("t2mi_plp_id", "No_T2MI_PLP_Id"),
+                           ("t2mi_pid", "T2MI_Default_Pid")):
+        if hasattr(eDVBFrontendParametersSatellite, constant):
+            setattr(p, name, getattr(eDVBFrontendParametersSatellite, constant))
+    parameters = eDVBFrontendParameters()
+    parameters.setDVBS(p, False)
+    return parameters
 
 
 class Handle:
@@ -40,18 +59,7 @@ class Handle:
         self.demux = self.channel.reserveDemux()
         if not self.frontend or self.demux < 0:
             raise RuntimeError("Frontend oder Demux nicht verfügbar")
-        p = eDVBFrontendParametersSatellite()
-        p.orbital_position = ORBITAL
-        for key in ("frequency", "symbol_rate", "polarization", "fec", "system", "modulation",
-                    "inversion", "rolloff", "pilot"):
-            setattr(p, "polarisation" if key == "polarization" else key, tp[key])
-        for name, constant in (("is_id", "No_Stream_Id_Filter"), ("pls_mode", "PLS_Gold"),
-                               ("pls_code", "PLS_Default_Gold_Code"), ("t2mi_plp_id", "No_T2MI_PLP_Id"),
-                               ("t2mi_pid", "T2MI_Default_Pid")):
-            if hasattr(eDVBFrontendParametersSatellite, constant):
-                setattr(p, name, getattr(eDVBFrontendParametersSatellite, constant))
-        parameters = eDVBFrontendParameters()
-        parameters.setDVBS(p, False)
+        parameters = parameters_for(tp)
         self.channel.requestTsidOnid()
         self.frontend.tune(parameters)
 
@@ -154,20 +162,49 @@ class Receiver:
         return Handle(slot, channel) if channel else None
 
 
-def read_control():
+def read_json(name):
     try:
-        with open(os.path.join(DIRECTORY, "control.json"), encoding="utf-8") as stream:
-            return json.load(stream)
+        with open(os.path.join(DIRECTORY, name), encoding="utf-8") as stream:
+            value = json.load(stream)
     except (OSError, ValueError):
         return {}
+    return value if isinstance(value, dict) else {}
+
+
+def write_json(name, value):
+    os.makedirs(DIRECTORY, mode=0o700, exist_ok=True)
+    temporary = os.path.join(DIRECTORY, "." + name + ".tmp")
+    with open(temporary, "w", encoding="utf-8") as stream:
+        json.dump(value, stream)
+    os.replace(temporary, os.path.join(DIRECTORY, name))
 
 
 def write_status(status):
-    os.makedirs(DIRECTORY, mode=0o700, exist_ok=True)
-    temporary = os.path.join(DIRECTORY, ".status.tmp")
-    with open(temporary, "w", encoding="utf-8") as stream:
-        json.dump(status, stream)
-    os.replace(temporary, os.path.join(DIRECTORY, "status.json"))
+    write_json("status.json", status)
+
+
+def take_over(request):
+    """Add the requested services through eDVBDB, inside one step of the GUI thread."""
+    database = eDVBDB.getInstance()
+    if request.get("action") == "reload":  # after a restored backup
+        database.reloadServicelist()
+        return {"reloaded": True, "added": [], "skipped": []}
+    database.saveServicelist()  # the file now equals what Enigma2 holds in memory
+    with open(LAMEDB, encoding="utf-8", errors="surrogateescape") as stream:
+        add, skipped = takeover.plan(request["services"], stream.read())
+    added = []
+    if add:
+        shutil.copy2(LAMEDB, os.path.join(DIRECTORY, "lamedb.before-takeover"))
+        for item in add:
+            reference = eServiceReference(item["reference"])
+            reference.setName(item["name"])
+            reference.setProvider(item["provider"])
+            if database.addChannelToDB(reference, parameters_for(item["transponder"]), [], [], 0):
+                skipped.append({"name": item["name"], "reason": "von Enigma2 abgelehnt"})
+            else:
+                added.append(item["name"])
+        database.saveServicelist()
+    return {"added": added, "skipped": skipped}
 
 
 class Runner:
@@ -203,12 +240,28 @@ class Runner:
         except Exception as error:
             print("[SmartBouquetScan] status:", repr(error))
 
+    def apply_request(self, now):
+        request = read_json("import.json")
+        if not request.get("id") or read_json("import-result.json").get("id") == request["id"]:
+            return
+        if self.receiver.activity():
+            return  # waits for recordings, streams and timers to end
+        # recorded first: a request that fails or crashes is never repeated
+        write_json("import-result.json", {"id": request["id"], "error": "unterbrochen"})
+        try:
+            result = take_over(request)
+        except Exception as error:
+            print("[SmartBouquetScan] takeover:", repr(error))
+            result = {"error": repr(error)[:300]}
+        write_json("import-result.json", dict(result, id=request["id"], time=int(now)))
+
     def tick(self):
         now = time.time()
         try:
             if READER_ERROR:
                 raise RuntimeError(READER_ERROR)
-            control = read_control()
+            self.apply_request(now)
+            control = read_json("control.json")
             if control.get("id") == self.broken and self.broken is not None:
                 control = dict(control, command="abort")
             status = self.engine.tick(now, control)

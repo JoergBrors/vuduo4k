@@ -1,8 +1,9 @@
 """Service scan: what to scan, control of the Enigma2 plugin, and review of its results.
 
-Communication is by two files in <data>/scan: control.json (written here) and
-status.json (written by the plugin). Found services are only reported; lamedb is
-never changed by the scan.
+Communication is by files in <data>/scan: control.json and import.json (written
+here), status.json and import-result.json (written by the plugin). A scan only
+reports services; lamedb changes only through an approved request that the plugin
+executes inside Enigma2.
 """
 import json
 import secrets
@@ -115,6 +116,22 @@ class Control:
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         atomic_write(self.directory / "control.json", json.dumps(value).encode())
         return value
+
+    def request(self, action: str, services=()) -> str:
+        """Ask the plugin to change Enigma2's service database."""
+        ident = secrets.token_hex(6)
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        atomic_write(self.directory / "import.json",
+                     json.dumps({"id": ident, "action": action, "services": list(services)}).encode())
+        return ident
+
+    def takeover(self) -> dict:
+        """State of the last request."""
+        request, result = self._load("import.json"), self._load("import-result.json")
+        if not request:
+            return {}
+        done = result.get("id") == request.get("id")
+        return dict(result if done else {}, pending=not done)
 
     def status(self) -> dict:
         status = self._load("status.json")
