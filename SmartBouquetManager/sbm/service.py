@@ -24,7 +24,7 @@ from .store import Store
 
 SETTING_TYPES: Dict[str, type] = {"openai_model": str, "openai_daily_limit": int, "openai_max_output_tokens": int,
                  "openai_timeout": int, "astra_consent": bool, "astra_interval": str,
-                "scan_auto": bool, "scan_last_tuner": bool}
+                "scan_auto": bool, "scan_last_tuner": bool, "scan_auto_take": bool}
 LIMITS: Dict[str, tuple] = {"openai_daily_limit": (0, 100), "openai_max_output_tokens": (256, 32000), "openai_timeout": (5, 180)}
 OVERRIDE_KEYS = ("countries", "markets", "languages", "tags", "genre", "quality", "public", "hdplus")
 
@@ -255,6 +255,8 @@ class App:
         self._guard_recording(no_recording_confirmed)
         with self.lock, self.applier.lock():
             before = self.snapshots.restore(ident)
+            # or the next finished scan would add again what was just removed
+            self.store.save("settings", dict(self.store.load("settings"), scan_auto_take=False))
             self._cache = None
         if self.scanner.status()["plugin"]:
             self.scanner.request("reload")  # or Enigma2 would write its old list back
@@ -320,6 +322,33 @@ class App:
         self.scanner.request("add", services)
         return {"requested": len(services), "backup": backup["id"]}
 
+    def auto_takeover(self) -> Optional[dict]:
+        """Take over what a finished scan found, if the user switched that on. Each service is asked for once."""
+        with self.lock:
+            if self.store.load("settings").get("scan_auto_take") is not True:
+                return None
+            status = self.scanner.status()
+            if not status["plugin"] or status.get("state") != "done" or self.scanner.takeover().get("pending"):
+                return None
+            if self.receiver.recording() is not False:  # running or unknown: later
+                return None
+            done = self.store.load("autotake")
+            asked = done.get("keys", []) if done.get("job") == status.get("job") else []
+            known = {(s.sid, s.tsid, s.onid) for s in self.database().services.values()}
+            transponders = scan.satellite_transponders(self.satellites)
+            keys: list = []
+            for item in status.get("services", []):
+                key = [item["sid"], item["tsid"], item["onid"]]
+                if tuple(key) in known or key in asked or key in keys or len(keys) == 500:
+                    continue
+                if any(scan.same(t, item["frequency"] / 1000, "HVLR"[item["polarization"]], item["symbol_rate"] / 1000)
+                       for t in transponders):
+                    keys.append(key)
+            if not keys:
+                return None
+            self.store.save("autotake", {"job": status.get("job"), "keys": asked + keys})
+            return self.scan_takeover(keys, True, False)
+
     def scan_status(self) -> dict:
         status = self.scanner.status()
         found = status.pop("services", [])
@@ -330,7 +359,8 @@ class App:
         installed = any((self.scan_plugin / name).is_file() for name in ("plugin.py", "plugin.pyc"))
         return dict(status, installed=installed, takeover=self.scanner.takeover(), results=reviewed,
                     command=self.scanner.control().get("command"),
-                    auto=self.store.load("settings").get("scan_auto") is True, last_tuner=self._last_tuner())
+                    auto=self.store.load("settings").get("scan_auto") is True,
+                    auto_take=self.store.load("settings").get("scan_auto_take") is True, last_tuner=self._last_tuner())
 
     def export(self, bouquet_id: str):
         for item in self.store.load("bouquets")["items"]:

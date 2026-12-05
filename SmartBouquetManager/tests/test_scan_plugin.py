@@ -3,6 +3,7 @@
 The fakes copy signatures read from openatv/enigma2 8.0 and AutoBouquetsMaker. They
 find mistakes in our code, not differences between those sources and a receiver.
 """
+import gzip
 import importlib
 import json
 import sys
@@ -148,7 +149,7 @@ class TakeoverAdapterTests(unittest.TestCase):
             result = json.loads(Path(temp, "import-result.json").read_text())
             self.assertEqual(database.calls, ["save", ("add", "1:0:19:7:3FB:1:C00000:0:0:0:", "SIM 7"), "save"])
             self.assertEqual((result["id"], result["added"], len(result["skipped"])), ("r1", ["SIM 7"], 1))
-            self.assertEqual(Path(temp, "lamedb.before-takeover").read_text(), LAMEDB)
+            self.assertEqual(gzip.decompress(Path(temp, "lamedb.before-takeover.gz").read_bytes()).decode(), LAMEDB)
             Path(temp, "import.json").write_text(json.dumps({"id": "r2", "action": "reload"}))
             runner.apply_request(4)
             self.assertEqual(database.calls[-1], "reload")

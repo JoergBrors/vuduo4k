@@ -79,6 +79,17 @@ def schedule(app, stop: threading.Event, first: float = 60, every: float = 900) 
             print(f"ASTRA-Aktualisierung fehlgeschlagen: {error}", file=sys.stderr, flush=True)
 
 
+def automate(app, stop: threading.Event, every: float = 60) -> None:
+    """Background loop of the service: take over finished scan results, if switched on."""
+    while not stop.wait(every):
+        try:
+            result = app.auto_takeover()
+            if result:
+                print(f"Automatische Übernahme: {result['requested']} Sender, Sicherung {result['backup']}", flush=True)
+        except Exception as error:  # the loop must survive any failed attempt
+            print(f"Automatische Übernahme fehlgeschlagen: {error}", file=sys.stderr, flush=True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="smartbouquetmanager")
     parser.add_argument("command", nargs="?", default="serve", choices=("serve", "set-password", "check", "import",
@@ -123,6 +134,7 @@ def main(argv=None) -> int:
                                args.allow_plaintext_lan or lan)
         print(f"Smart Bouquet Manager {__version__} auf {bind}:{args.port}", flush=True)
         threading.Thread(target=schedule, args=(app, threading.Event()), daemon=True).start()
+        threading.Thread(target=automate, args=(app, threading.Event()), daemon=True).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -1,4 +1,6 @@
 """Templates and full backup/restore with synthetic data."""
+import gzip
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -62,9 +64,25 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(self.snapshots.list()[0]["reason"] in ("vor Wiederherstellung", "manuell"), True)
         self.assertEqual(len(self.snapshots.list()), 2)
 
+    def test_copies_are_compressed_and_old_plain_snapshots_still_restore(self):
+        before = (self.e2 / "lamedb").read_bytes()
+        ident = self.snapshots.create()["id"]
+        directory = self.snapshots.root / ident
+        self.assertEqual(gzip.decompress((directory / "lamedb.gz").read_bytes()), before)
+        manifest = json.loads((directory / "manifest.json").read_text())
+        for entry in manifest["files"]:  # turn it into the former format
+            packed = directory / (entry["name"] + ".gz")
+            (directory / entry["name"]).write_bytes(gzip.decompress(packed.read_bytes()))
+            packed.unlink()
+            del entry["gzip"]
+        (directory / "manifest.json").write_text(json.dumps(manifest))
+        (self.e2 / "lamedb").write_text("changed")
+        self.snapshots.restore(ident)
+        self.assertEqual((self.e2 / "lamedb").read_bytes(), before)
+
     def test_damaged_snapshot_changes_nothing(self):
         ident = self.snapshots.create()["id"]
-        (self.snapshots.root / ident / "lamedb").write_text("tampered")
+        (self.snapshots.root / ident / "lamedb.gz").write_bytes(b"tampered")
         before = self.state()
         with self.assertRaisesRegex(ValueError, "beschädigt"):
             self.snapshots.restore(ident)

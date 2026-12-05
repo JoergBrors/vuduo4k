@@ -209,5 +209,20 @@ class ApiTests(ServerCase):
         self.assertTrue(self.call("GET", "/api/v1/scan")[1]["takeover"]["pending"])
         self.assertIn(answer["backup"], [s["id"] for s in self.app.snapshots.list()])
         self.assertEqual((self.root / "e2" / "lamedb").read_bytes(), before)
+        self.assertIsNone(self.app.auto_takeover())  # off by default
+        self.app.save_settings({"scan_auto_take": True})
+        (directory / "status.json").write_text(json.dumps(
+            {"updated": time.time(), "job": "j", "state": "done", "services": [found]}))
+        self.assertIsNone(self.app.auto_takeover())  # the manual request is still pending
+        pending = json.loads((directory / "import.json").read_text())["id"]
+        (directory / "import-result.json").write_text(json.dumps({"id": pending, "added": [], "skipped": []}))
+        self.receiver.state = True
+        self.assertIsNone(self.app.auto_takeover())
+        self.receiver.state = False
+        self.assertEqual(self.app.auto_takeover()["requested"], 1)
+        pending = json.loads((directory / "import.json").read_text())["id"]
+        (directory / "import-result.json").write_text(json.dumps({"id": pending, "added": [], "skipped": []}))
+        self.assertIsNone(self.app.auto_takeover())  # asked once, not again
         self.app.restore_snapshot(answer["backup"], True, True)
+        self.assertFalse(self.app.settings()["scan_auto_take"])
         self.assertEqual(json.loads((directory / "import.json").read_text())["action"], "reload")

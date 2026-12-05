@@ -5,9 +5,9 @@ allocateRawChannel, reserveDemux, requestTsidOnid, frontend.tune, getFrontendSta
 The dvbreader extension of AutoBouquetsMaker is imported from the receiver, not copied.
 Tuners are only taken through the resource manager; live TV is never stopped.
 """
+import gzip
 import json
 import os
-import shutil
 import time
 
 from Components.config import config
@@ -194,7 +194,8 @@ def take_over(request):
         add, skipped = takeover.plan(request["services"], stream.read())
     added = []
     if add:
-        shutil.copy2(LAMEDB, os.path.join(DIRECTORY, "lamedb.before-takeover"))
+        with open(LAMEDB, "rb") as source, gzip.open(os.path.join(DIRECTORY, "lamedb.before-takeover.gz"), "wb") as copy:
+            copy.write(source.read())
         for item in add:
             reference = eServiceReference(item["reference"])
             reference.setName(item["name"])

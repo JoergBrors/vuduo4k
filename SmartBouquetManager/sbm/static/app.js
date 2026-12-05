@@ -417,6 +417,7 @@ async function loadScan() {
     : s.installed ? "Plugin installiert, aber nicht aktiv: Oberfläche (GUI) ohne laufende Aufnahme neu starten"
       : "Zusatzpaket smartbouquetmanager-scan ist nicht installiert";
   $("scanAuto").checked = s.auto;
+  $("scanAutoTake").checked = s.auto_take;
   $("scanLastTuner").checked = s.last_tuner;
   const lines = [];
   if (s.state) lines.push("Zustand: " + (SCAN_STATE[s.state] || s.state) + (s.reason ? " – " + s.reason : ""));
@@ -745,6 +746,11 @@ $("scanTake").onclick = run(async () => {
   say(r.requested + " Sender zur Übernahme gegeben. Sicherung: " + r.backup);
 });
 $("scanLastTuner").onchange = run(() => api("settings", {scan_last_tuner: $("scanLastTuner").checked}));
+$("scanAutoTake").onchange = run(async () => {
+  const on = $("scanAutoTake").checked;
+  if (on && !confirm("Neue Sender künftig ohne Rückfrage in die lamedb übernehmen?")) { $("scanAutoTake").checked = false; return; }
+  await api("settings", {scan_auto_take: on});
+});
 $("scanAuto").onchange = run(() => api("settings", {scan_auto: $("scanAuto").checked}));
 // not through run(): a background refresh must not wipe the message line
 setInterval(() => { if ($("scan").classList.contains("active") && !document.hidden) loadScan().catch((e) => say(e.message, true)); }, 3000);

@@ -1,4 +1,5 @@
 """Full backup and restore of the channel files: lamedb and all bouquet files."""
+import gzip
 import hashlib
 import json
 import re
@@ -6,7 +7,7 @@ import secrets
 import time
 from pathlib import Path
 
-from .fsutil import atomic_write, refuse_symlink
+from .fsutil import atomic_write, read_stored, refuse_symlink
 
 NAMES = re.compile(r"lamedb5?|bouquets\.(tv|radio)|userbouquet\.[A-Za-z0-9_.+-]{1,100}\.(tv|radio)")
 MANAGED = "userbouquet.sbm_"
@@ -34,8 +35,8 @@ class Snapshots:
         entries = []
         for path in files:
             data = path.read_bytes()
-            atomic_write(directory / path.name, data)
-            entries.append({"name": path.name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)})
+            atomic_write(directory / (path.name + ".gz"), gzip.compress(data))
+            entries.append({"name": path.name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "gzip": True})
         manifest = {"id": ident, "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     "reason": reason, "files": entries}
         atomic_write(directory / "manifest.json", json.dumps(manifest).encode())  # last: marks it complete
@@ -60,7 +61,7 @@ class Snapshots:
         for entry in manifest["files"]:
             if not NAMES.fullmatch(entry["name"]):
                 raise ValueError("Sicherung enthält unzulässige Datei")
-            content = (self.root / ident / entry["name"]).read_bytes()
+            content = read_stored(self.root / ident / entry["name"], entry.get("gzip", False))
             if hashlib.sha256(content).hexdigest() != entry["sha256"]:
                 raise ValueError("Sicherung ist beschädigt: " + entry["name"])
             data[entry["name"]] = content

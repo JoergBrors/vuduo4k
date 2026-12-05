@@ -20,6 +20,12 @@ the snapshot, waiting during a recording.
 - Requests wait during recordings, streams and close timers, and are executed at most once.
 - Restoring a snapshot asks the plugin to `reloadServicelist`.
 
+## Automation and compression (0.2.6)
+- Opt-in setting `scan_auto_take` (off by default): after a finished scan the application requests all new services,
+  at most 500 per request, each once per scan job, only while no recording runs. A snapshot precedes every request.
+  Restoring a snapshot switches the setting off.
+- Snapshots, bouquet backups and the plugin's copy are gzip compressed; older plain backups stay restorable.
+
 ## Limits
 - No PIDs or CA IDs are stored; the receiver reads them when the service is first tuned.
 - No bouquet is changed. Renamed services are not updated.

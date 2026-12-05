@@ -5,5 +5,5 @@ Maintainer: Smart Bouquet Manager project
 Section: extra
 Priority: optional
 License: CLOSED
-Depends: enigma2-plugin-systemplugins-autobouquetsmaker, python3-core, python3-json
+Depends: enigma2-plugin-systemplugins-autobouquetsmaker, python3-compression, python3-core, python3-json
 Description: EXPERIMENTAL background service scan plugin, untested on hardware

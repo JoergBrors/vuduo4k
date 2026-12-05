@@ -5,6 +5,7 @@ managed. Everything else is preserved byte for byte.
 """
 import contextlib
 import fcntl
+import gzip
 import hashlib
 import json
 import re
@@ -14,7 +15,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from .enigma2 import render_bouquet
-from .fsutil import atomic_write, refuse_symlink
+from .fsutil import atomic_write, read_stored, refuse_symlink
 
 PREFIX = "userbouquet.sbm_"
 MANAGED = re.compile(r"userbouquet\.sbm_[a-z0-9]{1,32}\.(tv|radio)")
@@ -140,7 +141,7 @@ class Applier:
     def _revert(self, directory: Path, manifest: dict) -> None:
         # Index files first so they never point at an already deleted bouquet.
         for entry in sorted(manifest["files"], key=lambda f: f["name"] not in INDEX.values()):
-            data = None if entry["before"] is None else (directory / entry["name"]).read_bytes()
+            data = None if entry["before"] is None else read_stored(directory / entry["name"], manifest.get("gzip", False))
             if _digest(data) != entry["before"]:
                 raise ValueError("Backup ist beschädigt: " + entry["name"])
             self._put(entry["name"], data)
@@ -155,12 +156,12 @@ class Applier:
             backup_id = time.strftime("%Y%m%d-%H%M%S-", time.gmtime()) + secrets.token_hex(3)
             directory = self.backups / backup_id
             directory.mkdir(mode=0o700)
-            manifest = {"id": backup_id, "state": "applying",
+            manifest = {"id": backup_id, "state": "applying", "gzip": True,
                         "files": [{k: f[k] for k in ("name", "action", "before", "after")} for f in plan["files"]]}
             for entry in plan["files"]:
                 data = _read(self.target / entry["name"])
                 if data is not None:
-                    atomic_write(directory / entry["name"], data)
+                    atomic_write(directory / (entry["name"] + ".gz"), gzip.compress(data))
             self._save_manifest(directory, manifest)  # journal before first write
             try:
                 # Bouquet files before the index that references them, deletions last.
