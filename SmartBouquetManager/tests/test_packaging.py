@@ -1,6 +1,10 @@
 import hashlib
 import importlib.util
 import tempfile
+import os
+import subprocess
+import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -82,3 +86,15 @@ class ScanPackageTests(unittest.TestCase):
         for name, (_, content) in scripts.items():
             if name != "control":
                 self.assertNotRegex(content.decode(), r"init [346]|killall|restart enigma2")
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "needs /proc")
+class StrayProcessTests(unittest.TestCase):
+    def test_stop_ends_a_server_the_pid_file_does_not_name(self):
+        script = Path(__file__).parents[1] / "packaging" / "files" / "init"
+        stray = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "-m", "sbm", "serve"])
+        self.addCleanup(stray.kill)
+        time.sleep(0.5)
+        subprocess.run(["sh", str(script), "stop"], check=True, timeout=30,
+                       env=dict(os.environ, PATH=os.environ.get("PATH", "/usr/bin:/bin")))
+        self.assertIsNotNone(stray.wait(timeout=5))

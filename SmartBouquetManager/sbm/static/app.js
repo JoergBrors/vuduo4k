@@ -78,6 +78,10 @@ async function loadStatus() {
     ["Abgleich", s.matches ? Object.entries(s.matches).map(([k, v]) => k + ": " + v).join(", ") : "–"],
     ["Bouquet-Entwürfe", s.bouquets],
   ];
+  if (s.installed !== s.version) {
+    rows.splice(1, 0, ["Achtung", "Installiert ist " + s.installed + ", es läuft noch " + s.version
+      + ". Dienst neu starten: /etc/init.d/smartbouquetmanager restart"]);
+  }
   if (s.error) rows.push(["Fehler", s.error]);
   if (s.recovered.length) rows.push(["Nach Abbruch zurückgerollt", s.recovered.join(", ")]);
   $("status").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", k), el("dd", String(v))]));

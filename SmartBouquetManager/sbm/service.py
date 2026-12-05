@@ -29,6 +29,16 @@ LIMITS: Dict[str, tuple] = {"openai_daily_limit": (0, 100), "openai_max_output_t
 OVERRIDE_KEYS = ("countries", "markets", "languages", "tags", "genre", "quality", "public", "hdplus")
 
 
+def installed_version() -> str:
+    """The version on disk; an upgrade that left the old process running makes it differ."""
+    try:
+        text = Path(__file__).with_name("__init__.py").read_text(encoding="utf-8")
+    except OSError:
+        return __version__
+    found = re.search(r'__version__ = "([^"]+)"', text)
+    return found.group(1) if found else __version__
+
+
 class App:
     def __init__(self, enigma_dir: Path, data_dir: Path, receiver: Optional[Receiver] = None):
         self.enigma_dir = Path(enigma_dir)
@@ -67,7 +77,8 @@ class App:
 
     def status(self) -> dict:
         catalog = self.store.load("catalog")
-        result = {"version": __version__, "channels": len(catalog["channels"]), "rejected": len(catalog["rejected"]),
+        result = {"version": __version__, "installed": installed_version(),
+                  "channels": len(catalog["channels"]), "rejected": len(catalog["rejected"]),
                   "source": catalog["source"], "recovered": self.recovered,
                   "bouquets": len(self.store.load("bouquets")["items"])}
         try:

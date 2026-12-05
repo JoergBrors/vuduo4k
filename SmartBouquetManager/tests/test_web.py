@@ -73,7 +73,8 @@ class EndToEndTests(ServerCase):
         data = fixtures.xlsx(fixtures.CHANNEL_ROWS)
         status, preview = self.post("/api/v1/imports/xlsx", raw=data)
         self.assertEqual((status, preview["committed"]), (200, False))
-        self.assertEqual(self.call("GET", "/api/v1/status")[1]["channels"], 0)
+        status = self.call("GET", "/api/v1/status")[1]
+        self.assertEqual((status["channels"], status["installed"]), (0, status["version"]))
         self.assertEqual(self.post("/api/v1/imports/xlsx?commit=1", raw=data)[1]["channels"], 4)
         page = self.call("GET", "/api/v1/services?access=fta&kind=tv")[1]
         self.assertEqual(page["total"], 2)
